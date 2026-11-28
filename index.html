@@ -1653,6 +1653,26 @@ setInterval(function() {
     localStorage.setItem('satyexa_hybrid_sys', val);
     localStorage.setItem('satyexa_custom_persona', val);
   
+  <script>
+setInterval(function(){
+  if(document.getElementById('stx-qwen-btn')) return;
+  document.querySelectorAll('div,button').forEach(function(el){
+    if(el.innerText && el.innerText.includes('Play Cyber Snake Game') && el.children.length <= 2){
+      var b = document.createElement('div');
+      b.id = 'stx-qwen-btn';
+      b.style.cssText = 'padding:10px 12px;margin:6px 0;border-radius:10px;background:linear-gradient(90deg,#ec4899,#8b5cf6);color:#fff;font-size:13px;font-weight:bold;cursor:pointer;display:flex;justify-content:space-between;align-items:center;';
+      b.innerHTML = '<span>🧠 Qwen2.5-VL-3B Offline</span><span style="font-size:10px;background:rgba(0,0,0,0.35);padding:2px 6px;border-radius:4px;">OFFLINE</span>';
+      b.onclick = function(){
+        if(typeof toggleSidebar==='function') toggleSidebar();
+        var m = document.getElementById('satyexa-offline-modal');
+        if(m){ m.style.cssText = 'display:flex !important;position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;background:#030712;flex-direction:column;color:#fff;'; }
+      };
+      el.parentNode.insertBefore(b, el);
+      el.style.display = 'none';
+    }
+  });
+}, 300);
+</script>
   
 </body>
 </html>
