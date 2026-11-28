@@ -489,7 +489,8 @@ Be decisive, analytical, confident and honest.`;
 
     async function callFeatherless(userText, modelName) {
       if (!FEATHERLESS_KEY) throw new Error('No Featherless Key');
-            const r = await fetchWithTimeout('https://featherless.ai' + '/v1/chat/completions', {
+     const r = await fetchWithTimeout('https://featherless.ai' + '/v1/chat/completions', {
+                  
               
         method: 'POST',
         headers: {
@@ -511,8 +512,9 @@ Be decisive, analytical, confident and honest.`;
       return { text: replyText, engine: `FL-${modelName.split('/').pop().toUpperCase()}` };
     }
 
-    async function callHuggingFace(userText, modelName) {
-            const r = await fetchWithTimeout('https://huggingface.co' + '/v1/chat/completions', {
+      if (!HF_TOKEN) throw new Error('No HuggingFace Token');
+      const r = await fetchWithTimeout('https://huggingface.co' + '/v1/chat/completions', {
+        
               
       const r = await fetchWithTimeout('https://huggingface.co', {
         method: 'POST',
