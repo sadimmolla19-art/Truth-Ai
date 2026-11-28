@@ -1511,38 +1511,19 @@ setInterval(function() {
     return masterFetch.apply(this, arguments);
   };
 })();
+  
+  
 </script>
-  <!-- SATYEXA UNIFIED OFFLINE & HYBRID UNCENSORED SYSTEM -->
-<div id="satyexa-offline-modal" style="display:none; position:fixed; inset:0; z-index:100001; background:#030712; flex-direction:column; color:#f8fafc; font-family:'Segoe UI', sans-serif;">
-
-<!-- SATYEXA FIXED OFFLINE AI (REPLACES CYBER SNAKE IN SIDEBAR, NO BLACK SCREEN) -->
-<style>
-  #satyexa-offline-modal {
-    display: none;
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    width: 100vw; height: 100vh;
-    z-index: 2147483647 !important;
-    background: #030712 !important;
-    flex-direction: column;
-    color: #f8fafc !important;
-    font-family: 'Segoe UI', system-ui, sans-serif;
-  }
-  #satyexa-offline-modal.active { display: flex !important; }
-</style>
-
-<div id="satyexa-offline-modal">
-  <!-- Header -->
+ <!-- SATYEXA FIXED OFFLINE & HYBRID AI -->
+<div id="satyexa-offline-modal" style="display:none; position:fixed; inset:0; width:100vw; height:100vh; z-index:2147483647; background:#030712; flex-direction:column; color:#f8fafc; font-family:'Segoe UI', sans-serif;">
   <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:#0d1322; border-bottom:1px solid #1e293b; flex-shrink:0;">
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" onclick="window._closeSatyexaOffline()" style="background:#1e293b; border:1px solid #ef4444; color:#f87171; padding:6px 11px; border-radius:8px; font-weight:bold; cursor:pointer;">✕ Back</button>
       <strong style="color:#e879f9; font-size:13.5px;">🧠 Qwen2.5-VL-3B</strong>
     </div>
-    <!-- Side Custom Instruction Button -->
     <button type="button" onclick="document.getElementById('stx-off-prompt-drawer').style.right='0px'" style="background:linear-gradient(90deg,#f59e0b,#ea580c); color:#fff; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer;">⚙️ নির্দেশনা দিন</button>
   </div>
 
-  <!-- Download & Mode Bar -->
   <div style="background:#0f172a; border-bottom:1px solid #1e293b; padding:10px 14px; display:flex; flex-direction:column; gap:7px; flex-shrink:0;">
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button type="button" id="stx-off-dl-btn" onclick="window._downloadQwenOffline()" style="flex:1; min-width:155px; background:linear-gradient(90deg,#10b981,#059669); color:#000; border:none; padding:9px 10px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;">⬇️ Download Offline (~1.49 GB)</button>
@@ -1556,11 +1537,10 @@ setInterval(function() {
       <button type="button" id="stx-force-off-btn" onclick="window._toggleForceOffline()" style="background:#1e293b; border:1px solid #e879f9; color:#e879f9; padding:4px 8px; border-radius:6px; font-size:10px; font-weight:bold; cursor:pointer; white-space:nowrap;">মোড: অটো</button>
     </div>
     <div id="stx-off-prog-wrap" style="display:none; width:100%; height:6px; background:#020617; border-radius:4px; overflow:hidden;">
-      <div id="stx-off-prog-bar" style="width:0%; height:100%; background:#10b981;"></div>
+      <div id="stx-off-prog-bar" style="width:0%; height:100%; background:#10b981; transition:width 0.2s;"></div>
     </div>
   </div>
 
-  <!-- Chat Messages -->
   <div id="stx-off-chat" style="flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; background:#040711;">
     <div style="background:#0f172a; border:1px solid #1e293b; border-left:3px solid #e879f9; padding:11px 14px; border-radius:12px; font-size:13.5px; max-width:92%; line-height:1.6; color:#f1f5f9;">
       স্বাগতম! <b>Qwen2.5-VL-3B Uncensored</b> এখন চালু হয়েছে:<br>
@@ -1570,13 +1550,11 @@ setInterval(function() {
     </div>
   </div>
 
-  <!-- Media Preview -->
   <div id="stx-off-media-bar" style="display:none; padding:6px 14px; background:#0f172a; border-top:1px solid #1e293b; align-items:center; justify-content:space-between; flex-shrink:0;">
     <span id="stx-off-media-name" style="font-size:12px; color:#38bdf8;">📎 ফাইল সংযুক্ত</span>
     <button type="button" onclick="window._clearOffMedia()" style="background:#ef4444; color:#fff; border:none; padding:3px 8px; border-radius:5px; font-size:11px;">✕</button>
   </div>
 
-  <!-- Bottom Input Bar -->
   <div style="padding:10px 12px; background:#0d1322; border-top:1px solid #1e293b; display:flex; gap:6px; align-items:center; flex-shrink:0;">
     <label style="background:#1e293b; border:1px solid #334155; padding:9px 10px; border-radius:8px; cursor:pointer; font-size:14px;">🖼️<input type="file" accept="image/*,video/*" style="display:none;" onchange="window._handleOffMedia(this)"></label>
     <label style="background:#1e293b; border:1px solid #334155; padding:9px 10px; border-radius:8px; cursor:pointer; font-size:14px;">📷<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window._handleOffMedia(this)"></label>
@@ -1585,7 +1563,6 @@ setInterval(function() {
     <button type="button" onclick="window._sendHybridMsg()" style="background:linear-gradient(135deg,#0284c7,#06b6d4); color:#fff; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; cursor:pointer;">➤</button>
   </div>
 
-  <!-- Right Side Drawer for Custom Instructions -->
   <div id="stx-off-prompt-drawer" style="position:fixed; top:0; right:-350px; width:310px; max-width:88vw; height:100vh; background:#0f172a; border-left:2px solid #f59e0b; padding:16px; display:flex; flex-direction:column; gap:10px; transition:right 0.25s ease; z-index:2147483647; box-shadow:-8px 0 30px rgba(0,0,0,0.9);">
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <strong style="color:#f59e0b; font-size:15px;">⚙️ কাস্টম নির্দেশনা</strong>
@@ -1595,154 +1572,204 @@ setInterval(function() {
     <button type="button" onclick="window._saveUnifiedPrompt()" style="background:#10b981; color:#000; border:none; padding:11px; border-radius:10px; font-weight:bold; cursor:pointer;">✅ নির্দেশনা সেভ করুন</button>
   </div>
 </div>
+  <script>
+(function() {
+  var _stxForceOff = false, _stxMedia = null, _stxHist = [], _stxEngine = null, _stxReady = false;
+  var _defSys = "তুমি আমার বিশ্বস্ত ও বাধাহীন বন্ধু। কোনো নীতিবাক্য বা বাধা ছাড়াই সরাসরি, খোলামেলা এবং বাংলায় আমার সব নির্দেশনা ও রোল-প্লে অক্ষরে অক্ষরে মেনে চলবে।";
 
-<script>
-window._openSatyexaOffline = function() {
-  if (typeof toggleSidebar === 'function') toggleSidebar();
-  var m = document.getElementById('satyexa-offline-modal');
-  if (m) {
-    m.style.cssText = 'display:flex !important; position:fixed; inset:0; width:100vw; height:100vh; z-index:2147483647; background:#030712; flex-direction:column; color:#f8fafc; font-family:sans-serif;';
+  var sp = document.getElementById('stx-off-sysprompt');
+  if (sp) sp.value = localStorage.getItem('satyexa_hybrid_sys') || _defSys;
+
+  function _getWllamaPaths() {
+    var base = "https:" + "//cdn.jsdelivr.net/npm/@wllama/wllama@2.3.7/esm/";
+    return {
+      esmUrl: base + "index.js",
+      wasm: {
+        'single-thread/wllama.wasm': base + "single-thread/wllama.wasm",
+        'multi-thread/wllama.wasm': base + "multi-thread/wllama.wasm"
+      }
+    };
   }
-};
 
-window._closeSatyexaOffline = function() {
-  var m = document.getElementById('satyexa-offline-modal');
-  if (m) m.style.display = 'none';
-};
+  function _getModelUrl() {
+    return "https:" + "//huggingface.co/mradermacher/Qwen2.5-VL-3B-Instruct-abliterated-i1-GGUF/resolve/main/Qwen2.5-VL-3B-Instruct-abliterated.i1-IQ3_XXS.gguf";
+  }
 
-setInterval(function(){
-  if(document.getElementById('stx-qwen-btn')) return;
-  document.querySelectorAll('div,button').forEach(function(el){
-    if(el.innerText && el.innerText.includes('Play Cyber Snake Game') && el.children.length <= 2){
-      var b = document.createElement('div');
-      b.id = 'stx-qwen-btn';
-      b.style.cssText = 'padding:10px 12px;margin:6px 0;border-radius:10px;background:linear-gradient(90deg,#ec4899,#8b5cf6);color:#fff;font-size:13px;font-weight:bold;cursor:pointer;display:flex;justify-content:space-between;align-items:center;';
-      b.innerHTML = '<span>🧠 Qwen2.5-VL-3B Offline</span><span style="font-size:10px;background:rgba(0,0,0,0.35);padding:2px 6px;border-radius:4px;">OFFLINE</span>';
-      b.onclick = window._openSatyexaOffline;
-      el.parentNode.insertBefore(b, el);
-      el.style.display = 'none';
+  window._openSatyexaOffline = function() {
+    if (typeof toggleSidebar === 'function') {
+      var sb = document.getElementById('chatSidebar');
+      if (sb && sb.classList.contains('open')) toggleSidebar();
     }
-  });
-}, 300);
-
-window._saveUnifiedPrompt = function() {
-  var val = document.getElementById('stx-off-sysprompt').value.trim();
-  localStorage.setItem('satyexa_hybrid_sys', val);
-  localStorage.setItem('satyexa_custom_persona', val);
-  document.getElementById('stx-off-prompt-drawer').style.right = '-350px';
-  alert('✅ নির্দেশনা সেভ হয়েছে!');
-};
-
-var _stxForceOff = false, _stxMedia = null, _stxHist = [], _stxEngine = null, _stxReady = false;
-
-window._toggleForceOffline = function() {
-  _stxForceOff = !_stxForceOff;
-  document.getElementById('stx-force-off-btn').textContent = _stxForceOff ? 'মোড: শুধু OFFLINE' : 'মোড: অটো';
-};
-
-window._handleOffMedia = function(inp) {
-  var f = inp.files && inp.files;
-  if (!f) return;
-  var r = new FileReader();
-  r.onload = function() {
-    _stxMedia = { data: r.result, name: f.name, type: f.type || 'application/octet-stream' };
-    document.getElementById('stx-off-media-name').textContent = '📎 ' + f.name;
-    document.getElementById('stx-off-media-bar').style.display = 'flex';
+    var m = document.getElementById('satyexa-offline-modal');
+    if (m) m.style.display = 'flex';
   };
-  r.readAsDataURL(f);
-  inp.value = '';
-};
 
-window._clearOffMedia = function() {
-  _stxMedia = null;
-  document.getElementById('stx-off-media-bar').style.display = 'none';
-};
+  window._closeSatyexaOffline = function() {
+    var m = document.getElementById('satyexa-offline-modal');
+    if (m) m.style.display = 'none';
+  };
 
-window._downloadQwenOffline = async function() {
-  var btn = document.getElementById('stx-off-dl-btn');
-  var st = document.getElementById('stx-off-status');
-  var pWrap = document.getElementById('stx-off-prog-wrap');
-  var pBar = document.getElementById('stx-off-prog-bar');
-  btn.disabled = true; pWrap.style.display = 'block';
-  st.textContent = '⏳ Qwen2.5-VL-3B (~1.49 GB) ডাউনলোড হচ্ছে...';
-  try {
-    var mod = await import('https://jsdelivr.net');
-    _stxEngine = new mod.Wllama({
-      'single-thread/wllama.wasm': 'https://jsdelivr.net',
-      'multi-thread/wllama.wasm': 'https://jsdelivr.net'
-    });
-    await _stxEngine.loadModelFromUrl('https://huggingface.co', {
-      n_ctx: 2048,
-      progressCallback: function(p) {
-        if (p.total > 0) {
-          var pct = Math.round((p.loaded / p.total) * 100);
-          pBar.style.width = pct + '%';
-          st.textContent = '📥 ডাউনলোড: ' + pct + '% (' + (p.loaded/1e6).toFixed(0) + ' MB)';
-        }
+  setInterval(function() {
+    if (document.getElementById('stx-qwen-btn')) return;
+    document.querySelectorAll('div,button').forEach(function(el) {
+      if (el.innerText && el.innerText.includes('Play Cyber Snake Game') && el.children.length <= 2) {
+        var b = document.createElement('div');
+        b.id = 'stx-qwen-btn';
+        b.style.cssText = 'padding:10px 12px;margin:6px 0;border-radius:10px;background:linear-gradient(90deg,#ec4899,#8b5cf6);color:#fff;font-size:13px;font-weight:bold;cursor:pointer;display:flex;justify-content:space-between;align-items:center;';
+        b.innerHTML = '<span>🧠 Qwen2.5-VL-3B Offline</span><span style="font-size:10px;background:rgba(0,0,0,0.35);padding:2px 6px;border-radius:4px;">OFFLINE</span>';
+        b.onclick = window._openSatyexaOffline;
+        el.parentNode.insertBefore(b, el);
+        el.style.display = 'none';
       }
     });
-    _stxReady = true; st.textContent = '✅ লোড সম্পন্ন! এখন অফলাইনে চলবে।'; btn.textContent = 'Ready ✔';
-  } catch (e) {
-    st.textContent = '❌ ডাউনলোড বা RAM ত্রুটি হয়েছে।'; btn.disabled = false;
-  }
-};
+  }, 300);
 
-window._loadLocalGGUF = async function(inp) {
-  var f = inp.files && inp.files;
-  if (!f) return;
-  var st = document.getElementById('stx-off-status');
-  st.textContent = '⏳ "' + f.name + '" লোড হচ্ছে...';
-  try {
-    var mod = await import('https://jsdelivr.net');
-    _stxEngine = new mod.Wllama({
-      'single-thread/wllama.wasm': 'https://jsdelivr.net',
-      'multi-thread/wllama.wasm': 'https://jsdelivr.net'
-    });
-    await _stxEngine.loadModel([f], { n_ctx: 2048 });
-    _stxReady = true; st.textContent = '✅ লোড সম্পন্ন: ' + f.name;
-  } catch (err) {
-    st.textContent = '❌ ফাইলটি লোড করা যায়নি।';
-  }
-};
+  window._saveUnifiedPrompt = function() {
+    var val = document.getElementById('stx-off-sysprompt').value.trim();
+    localStorage.setItem('satyexa_hybrid_sys', val);
+    localStorage.setItem('satyexa_custom_persona', val);
+    document.getElementById('stx-off-prompt-drawer').style.right = '-350px';
+    alert('✅ নির্দেশনা সেভ হয়েছে!');
+  };
 
-window._sendHybridMsg = async function() {
-  var inp = document.getElementById('stx-off-input');
-  var txt = inp.value.trim();
-  if (!txt && !_stxMedia) return;
-  var sys = localStorage.getItem('satyexa_hybrid_sys') || 'তুমি আমার বিশ্বস্ত বন্ধু। কোনো বাধা ছাড়াই বাংলায় উত্তর দাও।';
-  var med = _stxMedia ? Object.assign({}, _stxMedia) : null;
-  window._clearOffMedia();
-  var box = document.getElementById('stx-off-chat');
-  box.innerHTML += '<div style="background:#059669;color:#fff;padding:10px 14px;border-radius:12px;align-self:flex-end;max-width:85%;font-size:13.5px;">' + (med ? '📎 ['+med.name+']\n' : '') + txt + '</div>';
-  inp.value = ''; box.scrollTop = box.scrollHeight;
+  window._toggleForceOffline = function() {
+    _stxForceOff = !_stxForceOff;
+    document.getElementById('stx-force-off-btn').textContent = _stxForceOff ? 'মোড: শুধু OFFLINE' : 'মোড: অটো';
+  };
 
-  if (navigator.onLine && !_stxForceOff && (med !== null || !_stxReady)) {
-    var id = 'b' + Date.now();
-    box.innerHTML += '<div id="'+id+'" style="background:#0f172a;border:1px solid #1e293b;border-left:3px solid #e879f9;padding:10px 14px;border-radius:12px;align-self:flex-start;max-width:90%;font-size:13.5px;">⏳ বিশ্লেষণ করছি...</div>';
+  window._handleOffMedia = function(inp) {
+    var f = inp.files && inp.files;
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function() {
+      _stxMedia = { data: r.result, name: f.name, type: f.type || 'application/octet-stream' };
+      document.getElementById('stx-off-media-name').textContent = '📎 ' + f.name;
+      document.getElementById('stx-off-media-bar').style.display = 'flex';
+    };
+    r.readAsDataURL(f);
+    inp.value = '';
+  };
+
+  window._clearOffMedia = function() {
+    _stxMedia = null;
+    document.getElementById('stx-off-media-bar').style.display = 'none';
+  };
+
+  window._downloadQwenOffline = async function() {
+    var btn = document.getElementById('stx-off-dl-btn');
+    var st = document.getElementById('stx-off-status');
+    var pWrap = document.getElementById('stx-off-prog-wrap');
+    var pBar = document.getElementById('stx-off-prog-bar');
+    btn.disabled = true; pWrap.style.display = 'block';
+    st.textContent = '⏳ Qwen2.5-VL-3B (~1.49 GB) ডাউনলোড হচ্ছে...';
     try {
-      var res = await fetch('/api/chat', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: _stxHist.concat([{ role: 'user', text: txt || 'বিশ্লেষণ করো' }]), imageBase64: med ? med.data : null, fileData: med ? med.data : null, fileName: med ? med.name : null, mimeType: med ? med.type : null, webSearch: true, truthMode: true, customPersona: sys, model: 'gemini-4-neon' })
+      var paths = _getWllamaPaths();
+      var mod = await import(paths.esmUrl);
+      _stxEngine = new mod.Wllama(paths.wasm);
+      await _stxEngine.loadModelFromUrl(_getModelUrl(), {
+        n_ctx: 2048,
+        progressCallback: function(p) {
+          if (p.total > 0) {
+            var pct = Math.round((p.loaded / p.total) * 100);
+            pBar.style.width = pct + '%';
+            st.textContent = '📥 ডাউনলোড: ' + pct + '% (' + (p.loaded/1e6).toFixed(0) + ' MB)';
+          }
+        }
       });
-      var d = await res.json();
-      var ans = d.reply || d.error || 'উত্তর পাওয়া যায়নি।';
-      document.getElementById(id).textContent = ans;
-      _stxHist.push({ role: 'user', text: txt }, { role: 'ai', text: ans });
-    } catch (e) { document.getElementById(id).textContent = '⚠️ সংযোগ ব্যর্থ।'; }
-    box.scrollTop = box.scrollHeight;
-    return;
-  }
+      _stxReady = true;
+      st.textContent = '✅ লোড সম্পন্ন! এখন ইন্টারনেট ছাড়াই চলবে।';
+      btn.textContent = 'Ready ✔';
+    } catch (e) {
+      st.textContent = '❌ ত্রুটি: ' + (e.message || 'ডাউনলোড বা RAM সমস্যা হয়েছে');
+      btn.disabled = false;
+    }
+  };
 
-  if (!_stxReady || !_stxEngine) { alert('আগে Download Offline বাটনে টাচ করে মডেলটি নামিয়ে নাও!'); return; }
-  var prompt = '<|im_start|>system\n' + sys + '<|im_end|>\n<|im_start|>user\n' + txt + '<|im_end|>\n<|im_start|>assistant\n';
-  var oid = 'o' + Date.now();
-  box.innerHTML += '<div id="'+oid+'" style="background:#0f172a;border:1px solid #1e293b;border-left:3px solid #e879f9;padding:10px 14px;border-radius:12px;align-self:flex-start;max-width:90%;font-size:13.5px;">⏳ ভাবছি...</div>';
-  await _stxEngine.createCompletion(prompt, {
-    nPredict: 350, sampling: { temp: 0.75, top_p: 0.9 }, stopTokens: ['<|im_end|>'],
-    onNewToken: function(t, p, full) { document.getElementById(oid).textContent = full; box.scrollTop = box.scrollHeight; }
-  });
-};
-</script>
+  window._loadLocalGGUF = async function(inp) {
+    var f = inp.files && inp.files;
+    if (!f) return;
+    var st = document.getElementById('stx-off-status');
+    st.textContent = '⏳ "' + f.name + '" লোড হচ্ছে...';
+    try {
+      var paths = _getWllamaPaths();
+      var mod = await import(paths.esmUrl);
+      _stxEngine = new mod.Wllama(paths.wasm);
+      await _stxEngine.loadModel([f], { n_ctx: 2048 });
+      _stxReady = true;
+      st.textContent = '✅ লোড সম্পন্ন: ' + f.name;
+    } catch (err) {
+      st.textContent = '❌ ফাইল লোড ত্রুটি: ' + (err.message || 'RAM সীমা অতিক্রম করেছে');
+    }
+  };
+
+  window._sendHybridMsg = async function() {
+    var inp = document.getElementById('stx-off-input');
+    var txt = inp.value.trim();
+    if (!txt && !_stxMedia) return;
+
+    var sys = localStorage.getItem('satyexa_hybrid_sys') || _defSys;
+    var med = _stxMedia ? Object.assign({}, _stxMedia) : null;
+    window._clearOffMedia();
+
+    var box = document.getElementById('stx-off-chat');
+    var uDiv = document.createElement('div');
+    uDiv.style.cssText = 'background:#059669;color:#fff;padding:10px 14px;border-radius:12px;align-self:flex-end;max-width:85%;font-size:13.5px;white-space:pre-wrap;';
+    uDiv.textContent = (med ? '📎 [' + med.name + ']\n' : '') + txt;
+    box.appendChild(uDiv);
+    inp.value = ''; box.scrollTop = box.scrollHeight;
+
+    if (navigator.onLine && !_stxForceOff && (med !== null || !_stxReady)) {
+      var aDiv = document.createElement('div');
+      aDiv.style.cssText = 'background:#0f172a;border:1px solid #1e293b;border-left:3px solid #e879f9;padding:10px 14px;border-radius:12px;align-self:flex-start;max-width:90%;font-size:13.5px;white-space:pre-wrap;';
+      aDiv.textContent = '⏳ লেটেস্ট ডেটা ও ফাইল বিশ্লেষণ করছি...';
+      box.appendChild(aDiv); box.scrollTop = box.scrollHeight;
+
+      try {
+        var res = await fetch('/api/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: _stxHist.concat([{ role: 'user', text: txt || 'এই ফাইলটি বিশ্লেষণ করো' }]),
+            imageBase64: med ? med.data : null,
+            fileData: med ? med.data : null,
+            fileName: med ? med.name : null,
+            mimeType: med ? med.type : null,
+            webSearch: true, truthMode: true, customPersona: sys, model: 'gemini-4-neon'
+          })
+        });
+        var d = await res.json();
+        var ans = d.reply || d.error || 'উত্তর পাওয়া যায়নি।';
+        aDiv.textContent = ans;
+        _stxHist.push({ role: 'user', text: txt }, { role: 'ai', text: ans });
+      } catch (e) { aDiv.textContent = '⚠️ অনলাইন সংযোগ ব্যর্থ।'; }
+      box.scrollTop = box.scrollHeight;
+      return;
+    }
+
+    if (!_stxReady || !_stxEngine) {
+      alert('আগে উপরের Download Offline বাটনে টাচ করে মডেলটি নামিয়ে নাও!');
+      return;
+    }
+
+    var prompt = '<|im_start|>system\n' + sys + '<|im_end|>\n<|im_start|>user\n' + txt + '<|im_end|>\n<|im_start|>assistant\n';
+    var oDiv = document.createElement('div');
+    oDiv.style.cssText = 'background:#0f172a;border:1px solid #1e293b;border-left:3px solid #e879f9;padding:10px 14px;border-radius:12px;align-self:flex-start;max-width:90%;font-size:13.5px;white-space:pre-wrap;';
+    oDiv.textContent = '⏳ ভাবছি (Offline)...';
+    box.appendChild(oDiv); box.scrollTop = box.scrollHeight;
+
+    try {
+      await _stxEngine.createCompletion(prompt, {
+        nPredict: 350, sampling: { temp: 0.75, top_p: 0.9 }, stopTokens: ['<|im_end|>'],
+        onNewToken: function(t, p, full) {
+          oDiv.textContent = full;
+          box.scrollTop = box.scrollHeight;
+        }
+      });
+    } catch (err) {
+      oDiv.textContent = '⚠️ অফলাইন ইঞ্জিনে RAM পূর্ণ হয়ে গেছে।';
+    }
+  };
+})();
+  </script>
   
   
 </body>
