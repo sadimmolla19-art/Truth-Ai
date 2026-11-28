@@ -513,7 +513,7 @@ Be decisive, analytical, confident and honest.`;
             { role: 'user', content: userContent }
           ]
         })
-      }, 22000);
+      }, 6000);
 
       const d = await parseSafeJson(r, 'OpenRouter');
       if (!r.ok) throw new Error(d.error?.message || 'OpenRouter quota/error');
@@ -523,7 +523,8 @@ Be decisive, analytical, confident and honest.`;
     }
               async function callFeatherless(userText, modelName) {
       if (!FEATHERLESS_KEY) throw new Error('No Featherless Key');
-      const r = await fetchWithTimeout('https://featherless.ai' + '/v1/chat/completions', {
+    const r = await fetchWithTimeout('https://api.featherless.ai' + '/v1/chat/completions', {
+      
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${FEATHERLESS_KEY}`,
@@ -540,7 +541,7 @@ Be decisive, analytical, confident and honest.`;
             { role: 'user', content: userText }
           ]
         })
-      }, 22000);
+      }, 6000);
       const d = await parseSafeJson(r, 'Featherless');
       if (!r.ok) throw new Error(d.error?.message || 'Featherless error');
       const replyText = d.choices?.at(0)?.message?.content;
@@ -550,7 +551,8 @@ Be decisive, analytical, confident and honest.`;
 
     async function callHuggingFace(userText, modelName) {
       if (!HF_TOKEN) throw new Error('No HuggingFace Token');
-      const r = await fetchWithTimeout('https://huggingface.co' + '/v1/chat/completions', {
+    const r = await fetchWithTimeout('https://router.huggingface.co' + '/v1/chat/completions', {
+      
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${HF_TOKEN}`,
@@ -566,7 +568,7 @@ Be decisive, analytical, confident and honest.`;
             { role: 'user', content: userText }
           ]
         })
-      }, 22000);
+      }, 6000);
       const d = await parseSafeJson(r, 'HuggingFace');
       if (!r.ok) throw new Error(d.error?.message || 'HuggingFace error');
       const replyText = d.choices?.at(0)?.message?.content;
@@ -660,7 +662,7 @@ Be decisive, analytical, confident and honest.`;
           () => callHuggingFace(prompt, 'TheDrummer/Rocinante-12B-v1.1')
         );
       }
-        }
+      
     
     } else {
       if (incomingImage) {
