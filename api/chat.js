@@ -482,8 +482,12 @@ Be decisive, analytical, confident and honest.`;
       }, 25000);
       const d = await parseSafeJson(r, 'OpenRouter');
       if (!r.ok) throw new Error(d.error?.message || 'OpenRouter quota/error');
-      const replyText = d.choices?.at(0)?.message?.content;
-       async function callFeatherless(userText, modelName) {
+            const replyText = d.choices?.at(0)?.message?.content;
+      if (!replyText) throw new Error('Empty OpenRouter response');
+      return { text: replyText, engine: modelName.split('/').pop().toUpperCase() };
+    }
+
+    async function callFeatherless(userText, modelName) {
       if (!FEATHERLESS_KEY) throw new Error('No Featherless Key');
       const r = await fetchWithTimeout('https://featherless.ai', {
         method: 'POST',
@@ -558,13 +562,11 @@ Be decisive, analytical, confident and honest.`;
       fallbackChain.push(
         () => callGemini(prompt, 'gemini-2.5-pro', false),
         () => callGemini(prompt, 'gemini-2.5-flash', false),
-        () => callGroq(prompt, 'llama-3.1-8b-instant')
+        () => callGroq(prompt, 'llama-3.1-8b-instant'),
+        () => callGemini(prompt, 'gemini-flash-lite-latest', false)
       );
     }
-      
-      () => callGroq(prompt, 'llama-3.1-8b-instant'),
-      () => callGemini(prompt, 'gemini-flash-lite-latest', false)
-    );
+    
 
     let result = null;
     let lastError = 'All AI engines are busy.';
