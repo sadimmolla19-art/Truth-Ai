@@ -1,20 +1,16 @@
 {
-  "name": "Satyexa AI - Truth AI",
+  "name": "Satyexa AI - Truth-AI Pro",
   "short_name": "Satyexa AI",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#030712",
-  "theme_color": "#030712",
+  "theme_color": "#0d1322",
   "icons": [
     {
       "src": "https://flaticon.com",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "https://flaticon.com",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
