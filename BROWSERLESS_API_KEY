@@ -4,26 +4,29 @@ export default async function handler(req, res) {
   }
 
   const { url, email, password, fullName, action } = req.body || {};
-  const apiKey = process.env.BROWSERLESS_API_KEY;
+  
+  const { url, email, password, fullName, action } = req.body || {};
+  const apiKey = (process.env.BROWSERLESS_API_KEY || '').trim();
 
   if (!url) {
     return res.status(400).json({ error: 'Target URL is required.' });
   }
+
   if (!apiKey) {
     return res.status(500).json({ error: 'BROWSERLESS_API_KEY is missing in Vercel Environment Variables.' });
   }
 
   const safeEmail = email || `user${Math.floor(1000 + Math.random() * 9000)}@gmail.com`;
-  const safePass = password || 'Satyexa@2026!';
-  const emailPrefix = safeEmail.split('@')[0] || 'user';
-  const nameToUse = fullName || emailPrefix.replace(/[^a-zA-Z ]/g, ' ').trim() || 'Sadim User';
-  const usernameToUse = emailPrefix.replace(/[^a-zA-Z0-9]/g, '') + Math.floor(10 + Math.random() * 89);
+  const safePass = password || 'Satyexa#2026!';
+  const emailPrefix = safeEmail.split('@') || 'user';
+  const nameToUse = fullName || emailPrefix.replace(/[^a-zA-Z ]/g, '').trim() || 'Sadim User';
+  const usernameToUse = emailPrefix.replace(/[^a-zA-Z0-9]/g, '') + Math.floor(10 + Math.random() * 80);
 
   try {
-    const endpoint = 'https://chrome.browserless.' + 'io/function?token=' + apiKey;
+    const endpoint = 'https://production-sfo.browserless.io/function?token=' + apiKey;
 
     const script = `
-      module.exports = async ({ page }) => {
+      export default async function ({ page }) {
         await page.setViewport({ width: 1280, height: 800 });
         await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36');
         await page.goto(${JSON.stringify(url)}, { waitUntil: 'networkidle2', timeout: 30000 });
