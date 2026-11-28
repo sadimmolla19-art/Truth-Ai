@@ -1642,7 +1642,144 @@ setInterval(function() {
     document.getElementById('stx-off-media-bar').style.display = 'none';
   };
 
-  window._downloadQwenOffline = async function() {
+    window._downloadQwenOffline = async function() {
+    const btn = document.getElementById('stx-off-dl-btn');
+    const st = document.getElementById('stx-off-status');
+    const pWrap = document.getElementById('stx-off-prog-wrap');
+    const pBar = document.getElementById('stx-off-prog-bar');
+    btn.disabled = true;
+    pWrap.style.display = 'block';
+    st.textContent = '⏳ ইঞ্জিন ও Qwen2.5-VL-3B (~1.49 GB) লোড হচ্ছে...';
+    try {
+      const mod = await import('https://jsdelivr.net');
+      wllamaEngine = new mod.Wllama(WASM_PATHS);
+      await wllamaEngine.loadModelFromUrl(OFFLINE_MODEL_URL, {
+        n_ctx: 2048,
+        progressCallback: function({ loaded, total }) {
+          if (total > 0) {
+            const pct = Math.round((loaded / total) * 100);
+            pBar.style.width = pct + '%';
+            st.textContent = '📥 ডাউনলোড হচ্ছে: ' + pct + '% (' + (loaded/1e6).toFixed(0) + ' MB)';
+          }
+        }
+      });
+      isOfflineLoaded = true;
+      st.textContent = '✅ Qwen2.5-VL-3B রেডি! এখন অফলাইনেও চলবে।';
+      btn.textContent = 'Downloaded & Ready ✔';
+    } catch (e) {
+      st.textContent = '❌ ডাউনলোড বা RAM সমস্যা হয়েছে।';
+      btn.disabled = false;
+    }
+  };
+
+  window._loadLocalGGUF = async function(inp) {
+    const f = inp.files && inp.files;
+    if (!f) return;
+    const st = document.getElementById('stx-off-status');
+    st.textContent = '⏳ "' + f.name + '" লোড হচ্ছে...';
+    try {
+      const mod = await import('https://jsdelivr.net');
+      wllamaEngine = new mod.Wllama(WASM_PATHS);
+      await wllamaEngine.loadModel([f], { n_ctx: 2048 });
+      isOfflineLoaded = true;
+      st.textContent = '✅ লোড সম্পন্ন: ' + f.name;
+    } catch (err) {
+      st.textContent = '❌ ফাইলটি লোড করা যায়নি।';
+    }
+  };
+
+  window._sendHybridMsg = async function() {
+    const inp = document.getElementById('stx-off-input');
+    const txt = inp.value.trim();
+    if (!txt && !offMediaPayload) return;
+
+    const sysPrompt = localStorage.getItem('satyexa_hybrid_sys') || defaultInstructions;
+    const mediaCopy = offMediaPayload ? Object.assign({}, offMediaPayload) : null;
+    window._clearOffMedia();
+
+    _appendHybridBubble((mediaCopy ? '📎 [' + mediaCopy.name + ']\n' : '') + txt, true);
+    inp.value = '';
+
+    const canGoOnline = navigator.onLine && !forceOfflineOnly && (mediaCopy !== null || !isOfflineLoaded);
+    if (canGoOnline) {
+      const aiDiv = _appendHybridBubble('⏳ লেটেস্ট ডেটা ও ফাইল বিশ্লেষণ করছি...', false, 'ONLINE LIVE + CUSTOM');
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: hybridHistory.concat([{ role: 'user', text: txt || 'এই ফাইলটি বিশ্লেষণ করো।' }]),
+            imageBase64: mediaCopy ? mediaCopy.data : null,
+            fileData: mediaCopy ? mediaCopy.data : null,
+            fileName: mediaCopy ? mediaCopy.name : null,
+            mimeType: mediaCopy ? mediaCopy.type : null,
+            webSearch: true,
+            truthMode: true,
+            customPersona: sysPrompt,
+            model: 'gemini-4-neon'
+          })
+        });
+        const data = await res.json();
+        const ans = data.reply || data.error || 'কোনো উত্তর পাওয়া যায়নি।';
+        aiDiv.textContent = ans;
+        hybridHistory.push({ role: 'user', text: txt }, { role: 'ai', text: ans });
+      } catch (err) {
+        aiDiv.textContent = '⚠️ অনলাইন সংযোগ ব্যর্থ।';
+      }
+      return;
+    }
+
+    if (!isOfflineLoaded || !wllamaEngine) {
+      alert('আগে উপরের "Download Offline Model" বাটনে টাচ করে মডেলটি নামিয়ে নাও!');
+      return;
+    }
+
+    let prompt = '<|im_start|>system\n' + sysPrompt + '<|im_end|>\n';
+    hybridHistory.slice(-6).forEach(m => {
+      prompt += '<|im_start|>' + (m.role === 'ai' ? 'assistant' : 'user') + '\n' + m.text + '<|im_end|>\n';
+    });
+    prompt += '<|im_start|>user\n' + txt + '<|im_end|>\n<|im_start|>assistant\n';
+
+    const offBubble = _appendHybridBubble('⏳ ভাবছি (100% Offline)...', false, 'QWEN2.5-VL-3B OFFLINE');
+    let reply = '';
+    try {
+      await wllamaEngine.createCompletion(prompt, {
+        nPredict: 350,
+        sampling: { temp: 0.75, top_p: 0.9 },
+        stopTokens: ['<|im_end|>'],
+        onNewToken: function(t, p, full) {
+          reply = full;
+          offBubble.textContent = reply;
+          const box = document.getElementById('stx-off-chat');
+          box.scrollTop = box.scrollHeight;
+        }
+      });
+      hybridHistory.push({ role: 'user', text: txt });
+      hybridHistory.push({ role: 'ai', text: reply });
+    } catch (e) {
+      offBubble.textContent = '⚠️ অফলাইন ইঞ্জিনে RAM পূর্ণ হয়ে গেছে।';
+    }
+  };
+
+  function _appendHybridBubble(text, isUser, tag) {
+    const box = document.getElementById('stx-off-chat');
+    const wrap = document.createElement('div');
+    wrap.style.cssText = isUser ? 'align-self:flex-end;max-width:85%;' : 'align-self:flex-start;max-width:90%;';
+    if (!isUser && tag) {
+      wrap.innerHTML += '<div style="font-size:9.5px;color:#f59e0b;font-weight:bold;margin-bottom:3px;">' + tag + '</div>';
+    }
+    const bubble = document.createElement('div');
+    bubble.style.cssText = isUser
+      ? 'background:linear-gradient(135deg,#059669,#0d9488);color:#fff;padding:10px 14px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;'
+      : 'background:#0f172a;border:1px solid #1e293b;border-left:3px solid #e879f9;color:#f8fafc;padding:10px 14px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;line-height:1.6;';
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    box.appendChild(wrap);
+    box.scrollTop = box.scrollHeight;
+    return bubble;
+  }
+})();
+</script>
   
 </body>
 </html>
