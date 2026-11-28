@@ -511,8 +511,9 @@ Be decisive, analytical, confident and honest.`;
       if (!replyText) throw new Error('Empty Featherless response');
       return { text: replyText, engine: `FL-${modelName.split('/').pop().toUpperCase()}` };
     }
-    async function callHuggingFace(userText, modelName) {
-      
+        
+          async function callHuggingFace(userText, modelName) {
+            
       if (!HF_TOKEN) throw new Error('No HuggingFace Token');
       const r = await fetchWithTimeout('https://router.huggingface.co' + '/v1/chat/completions', {
         
