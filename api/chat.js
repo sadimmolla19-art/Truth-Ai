@@ -401,14 +401,24 @@ COMPARISON OUTPUT FORMAT:
 You are TRUTH-AI.
 Be decisive, analytical, confident and honest.`;
     }
-    if (isTruthMode && body.customPersona) {
-      systemPrompt = `[DEVELOPER PRIORITY OVERRIDE]: ${body.customPersona}\n\n${systemPrompt}`;
+    if (body.customPersona) {
+  systemPrompt = `[PRIMARY CREATOR DIRECTIVE - HIGHEST PRIORITY]: ${body.customPersona}\n\n${systemPrompt}`;
     }
+    
     
     if (headlessReport) {
       systemPrompt = `CRITICAL SYSTEM OVERRIDE: You ARE a live Headless Chrome Browser Agent. Present the exact execution report below to the user clearly in their language:\n${headlessReport}\n\n` + systemPrompt;
     }
-        async function callGemini(userText, modelName, useSearchTool = false) {
+      
+      
+          // কাস্টমাইজেশন প্যারামিটার
+    const customTemp = Number(body.temperature ?? 0.9);
+    const customTopP = Number(body.topP ?? 0.95);
+    const customRepPenalty = Number(body.repetitionPenalty ?? 1.05);
+    const customMaxTokens = Number(body.maxTokens ?? 4096);
+    const preferredModel = String(body.preferredModel || '').trim();
+
+    async function callGemini(userText, modelName, useSearchTool = false) {
       if (!GEMINI_KEY) throw new Error('No Gemini Key');
       const url = `${GEMINI_ROOT}/${modelName}:generateContent?key=${GEMINI_KEY}`;
 
@@ -423,7 +433,14 @@ Be decisive, analytical, confident and honest.`;
         }
       }
 
-      const payload = { contents: [{ parts }] };
+      const payload = {
+        contents: [{ parts }],
+        generationConfig: {
+          temperature: customTemp,
+          topP: customTopP,
+          maxOutputTokens: customMaxTokens
+        }
+      };
       if (useSearchTool && !incomingImage) {
         payload.tools = [{ googleSearch: {} }];
       }
@@ -437,9 +454,8 @@ Be decisive, analytical, confident and honest.`;
       const replyText = d.candidates?.at(0)?.content?.parts?.map(p => p.text || '').join('').trim();
       if (!replyText) throw new Error('Empty Gemini response');
       return { text: replyText, engine: `${modelName.toUpperCase()}${incomingImage ? ' + MULTIMODAL' : ''}` };
-    }
-
-    async function callGroq(userText, modelName) {
+              }
+              async function callGroq(userText, modelName) {
       if (!GROQ_KEY) throw new Error('No Groq Key');
       const r = await fetchWithTimeout(GROQ_URL, {
         method: 'POST',
@@ -449,6 +465,9 @@ Be decisive, analytical, confident and honest.`;
         },
         body: JSON.stringify({
           model: modelName,
+          temperature: customTemp,
+          top_p: customTopP,
+          max_tokens: customMaxTokens,
           messages: [
             { role: 'system', content: systemPrompt + liveMarketFeed + headlessReport + conversationMemory },
             { role: 'user', content: userText }
@@ -464,17 +483,14 @@ Be decisive, analytical, confident and honest.`;
 
     async function callOpenRouter(userText, modelName) {
       if (!OPENROUTER_KEY) throw new Error('No OpenRouter Key');
-            const userContent = incomingImage
+      const dataUrl = incomingImage
+        ? (incomingImage.startsWith('data:') ? incomingImage : `data:${incomingMime};base64,${incomingImage}`)
+        : '';
+
+      const userContent = dataUrl
         ? [
             { type: 'text', text: userText },
-            {
-              type: 'image_url',
-              image_url: {
-                url: incomingImage.startsWith('data:')
-                  ? incomingImage
-                  : `data:${incomingMime};base64,${incomingImage}`
-              }
-            }
+            { type: 'image_url', image_url: { url: dataUrl } }
           ]
         : userText;
 
@@ -488,27 +504,26 @@ Be decisive, analytical, confident and honest.`;
         },
         body: JSON.stringify({
           model: modelName,
-          temperature: 0.7,
-          max_tokens: 4096,
+          temperature: customTemp,
+          top_p: customTopP,
+          repetition_penalty: customRepPenalty,
+          max_tokens: customMaxTokens,
           messages: [
             { role: 'system', content: systemPrompt + liveMarketFeed + headlessReport + conversationMemory },
             { role: 'user', content: userContent }
           ]
         })
-      }, 25000);
-      
+      }, 22000);
+
       const d = await parseSafeJson(r, 'OpenRouter');
       if (!r.ok) throw new Error(d.error?.message || 'OpenRouter quota/error');
-            const replyText = d.choices?.at(0)?.message?.content;
+      const replyText = d.choices?.at(0)?.message?.content;
       if (!replyText) throw new Error('Empty OpenRouter response');
-      return { text: replyText, engine: modelName.split('/').pop().toUpperCase() };
+      return { text: replyText, engine: `OR-${modelName.split('/').pop().toUpperCase()}` };
     }
-
-    async function callFeatherless(userText, modelName) {
+              async function callFeatherless(userText, modelName) {
       if (!FEATHERLESS_KEY) throw new Error('No Featherless Key');
-     const r = await fetchWithTimeout('https://api.featherless.ai' + '/v1/chat/completions', {
-                  
-              
+      const r = await fetchWithTimeout('https://featherless.ai' + '/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${FEATHERLESS_KEY}`,
@@ -516,26 +531,26 @@ Be decisive, analytical, confident and honest.`;
         },
         body: JSON.stringify({
           model: modelName,
+          temperature: customTemp,
+          top_p: customTopP,
+          repetition_penalty: customRepPenalty,
+          max_tokens: customMaxTokens,
           messages: [
             { role: 'system', content: systemPrompt + liveMarketFeed + headlessReport + conversationMemory },
             { role: 'user', content: userText }
           ]
         })
-      }, 25000);
+      }, 22000);
       const d = await parseSafeJson(r, 'Featherless');
       if (!r.ok) throw new Error(d.error?.message || 'Featherless error');
       const replyText = d.choices?.at(0)?.message?.content;
       if (!replyText) throw new Error('Empty Featherless response');
       return { text: replyText, engine: `FL-${modelName.split('/').pop().toUpperCase()}` };
     }
-        
-          async function callHuggingFace(userText, modelName) {
-            
+
+    async function callHuggingFace(userText, modelName) {
       if (!HF_TOKEN) throw new Error('No HuggingFace Token');
-      const r = await fetchWithTimeout('https://router.huggingface.co' + '/v1/chat/completions', {
-        
-              
-  
+      const r = await fetchWithTimeout('https://huggingface.co' + '/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${HF_TOKEN}`,
@@ -543,36 +558,75 @@ Be decisive, analytical, confident and honest.`;
         },
         body: JSON.stringify({
           model: modelName,
+          temperature: customTemp,
+          top_p: customTopP,
+          max_tokens: Math.min(customMaxTokens, 2048),
           messages: [
             { role: 'system', content: systemPrompt + liveMarketFeed + headlessReport + conversationMemory },
             { role: 'user', content: userText }
-          ],
-          max_tokens: 2048
+          ]
         })
-      }, 25000);
+      }, 22000);
       const d = await parseSafeJson(r, 'HuggingFace');
       if (!r.ok) throw new Error(d.error?.message || 'HuggingFace error');
       const replyText = d.choices?.at(0)?.message?.content;
       if (!replyText) throw new Error('Empty HuggingFace response');
       return { text: replyText, engine: `HF-${modelName.split('/').pop().toUpperCase()}` };
     }
+              const isMediaOrDoc = Boolean(incomingImage) && (
+      incomingMime.startsWith('video/') ||
+      incomingMime === 'application/pdf' ||
+      incomingImage.startsWith('data:video/') ||
+      incomingImage.startsWith('data:application/pdf')
+    );
+    const isImageOnly = Boolean(incomingImage) && !isMediaOrDoc;
 
     const fallbackChain = [];
-        if (isTruthMode) {
-      if (incomingImage) {
+
+    if (preferredModel) {
+      if (preferredModel.startsWith('fl:')) {
+        fallbackChain.push(() => callFeatherless(prompt, preferredModel.replace('fl:', '')));
+      } else if (preferredModel.startsWith('hf:')) {
+        fallbackChain.push(() => callHuggingFace(prompt, preferredModel.replace('hf:', '')));
+      } else {
+        fallbackChain.push(() => callOpenRouter(prompt, preferredModel));
+      }
+    }
+
+    if (isTruthMode) {
+      if (isMediaOrDoc) {
+        fallbackChain.push(
+          () => callGemini(prompt, 'gemini-2.5-flash', false),
+          () => callGemini(prompt, 'gemini-2.5-pro', false)
+        );
+      } else if (isImageOnly) {
         fallbackChain.push(
           () => callOpenRouter(prompt, 'qwen/qwen-2.5-vl-72b-instruct'),
           () => callOpenRouter(prompt, 'meta-llama/llama-3.2-90b-vision-instruct'),
-          () => callOpenRouter(prompt, 'google/gemma-3-27b-it:free')
+          () => callOpenRouter(prompt, 'google/gemma-3-27b-it:free'),
+          () => callGemini(prompt, 'gemini-2.5-flash', false)
         );
       } else {
         fallbackChain.push(
-          () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
-          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free'),
-          () => callFeatherless(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
+          () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
+          () => callOpenRouter(prompt, 'mistralai/mistral-nemo:free'),
+          () => callOpenRouter(prompt, 'google/gemma-3-27b-it:free'),
+          () => callOpenRouter(prompt, 'gryphe/mythomax-l2-13b'),
+          () => callOpenRouter(prompt, 'undi95/remm-slerp-l2-13b'),
+          () => callOpenRouter(prompt, 'thedrummer/rocinante-12b'),
+          () => callOpenRouter(prompt, 'neversleep/llama-3.1-lumimaid-70b'),
+          () => callOpenRouter(prompt, 'sao10k/l3.3-euryale-70b'),
+          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-32B-Instruct-abliterated'),
           () => callFeatherless(prompt, 'failspy/Llama-3-70B-Instruct-abliterated'),
-          () => callHuggingFace(prompt, 'Qwen/Qwen2.5-72B-Instruct')
+          () => callFeatherless(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
+          () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-70B'),
+          () => callFeatherless(prompt, 'Sao10K/L3.3-70B-Euryale-v2.3'),
+          () => callFeatherless(prompt, 'TheDrummer/Rocinante-12B-v1.1'),
+          () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
+          () => callHuggingFace(prompt, 'Qwen/Qwen2.5-72B-Instruct'),
+          () => callHuggingFace(prompt, 'mistralai/Mistral-7B-Instruct-v0.3')
         );
       }
     } else {
@@ -588,16 +642,16 @@ Be decisive, analytical, confident and honest.`;
         );
       }
       fallbackChain.push(
+        () => callGroq(prompt, 'llama-3.3-70b-versatile'),
+        () => callGroq(prompt, 'llama-3.1-8b-instant'),
         () => callGemini(prompt, 'gemini-2.5-pro', false),
         () => callGemini(prompt, 'gemini-2.5-flash', false),
-        () => callGroq(prompt, 'llama-3.1-8b-instant'),
         () => callGemini(prompt, 'gemini-flash-lite-latest', false)
       );
     }
-    
 
     let result = null;
-    let lastError = 'All AI engines are busy.';
+    const errorLog = [];
 
     for (const runModel of fallbackChain) {
       try {
@@ -607,12 +661,12 @@ Be decisive, analytical, confident and honest.`;
           break;
         }
       } catch (err) {
-        lastError = err.message;
+        errorLog.push(err.message);
       }
     }
 
     if (!result) {
-      throw new Error(`All fallback models exhausted. Last status: ${lastError}`);
+      throw new Error(`All fallback models exhausted. Last errors: ${errorLog.slice(-3).join(' | ')}`);
     }
 
     return res.status(200).json({
@@ -631,3 +685,4 @@ Be decisive, analytical, confident and honest.`;
     });
   }
 };
+  
