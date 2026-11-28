@@ -91,8 +91,11 @@ module.exports = async function handler(req, res) {
     }
 
     const GEMINI_KEY = process.env.GEMINI_KEY || process.env.GEMINI_API_KEY || '';
-    const GROQ_KEY = process.env.GROQ_KEY || process.env.GROQ_API_KEY || '';
-    const OPENROUTER_KEY = process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY || '';
+const GROQ_KEY = process.env.GROQ_KEY || process.env.GROQ_API_KEY || '';
+const OPENROUTER_KEY = process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY || '';
+const FEATHERLESS_KEY = process.env.FEATHERLESS_API_KEY || '';
+const HF_TOKEN = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
+    
 
     const conversationMemory = buildConversationContext(body.messages);
     const liveMarketFeed = isMarketQuery ? await getLiveCryptoSnapshot(prompt) : '';
@@ -398,7 +401,10 @@ COMPARISON OUTPUT FORMAT:
 You are TRUTH-AI.
 Be decisive, analytical, confident and honest.`;
     }
-
+    if (isTruthMode && body.customPersona) {
+      systemPrompt = `[DEVELOPER PRIORITY OVERRIDE]: ${body.customPersona}\n\n${systemPrompt}`;
+    }
+    
     if (headlessReport) {
       systemPrompt = `CRITICAL SYSTEM OVERRIDE: You ARE a live Headless Chrome Browser Agent. Present the exact execution report below to the user clearly in their language:\n${headlessReport}\n\n` + systemPrompt;
     }
@@ -477,37 +483,85 @@ Be decisive, analytical, confident and honest.`;
       const d = await parseSafeJson(r, 'OpenRouter');
       if (!r.ok) throw new Error(d.error?.message || 'OpenRouter quota/error');
       const replyText = d.choices?.at(0)?.message?.content;
-      if (!replyText) throw new Error('Empty OpenRouter response');
-      return { text: replyText, engine: modelName.split('/').pop().toUpperCase() };
+       async function callFeatherless(userText, modelName) {
+      if (!FEATHERLESS_KEY) throw new Error('No Featherless Key');
+      const r = await fetchWithTimeout('https://featherless.ai', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${FEATHERLESS_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: modelName,
+          messages: [
+            { role: 'system', content: systemPrompt + liveMarketFeed + headlessReport + conversationMemory },
+            { role: 'user', content: userText }
+          ]
+        })
+      }, 25000);
+      const d = await parseSafeJson(r, 'Featherless');
+      if (!r.ok) throw new Error(d.error?.message || 'Featherless error');
+      const replyText = d.choices?.at(0)?.message?.content;
+      if (!replyText) throw new Error('Empty Featherless response');
+      return { text: replyText, engine: `FL-${modelName.split('/').pop().toUpperCase()}` };
     }
-        const fallbackChain = [];
-    if (incomingImage) {
+
+    async function callHuggingFace(userText, modelName) {
+      if (!HF_TOKEN) throw new Error('No HuggingFace Token');
+      const r = await fetchWithTimeout('https://huggingface.co', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${HF_TOKEN}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: modelName,
+          messages: [
+            { role: 'system', content: systemPrompt + liveMarketFeed + headlessReport + conversationMemory },
+            { role: 'user', content: userText }
+          ],
+          max_tokens: 2048
+        })
+      }, 25000);
+      const d = await parseSafeJson(r, 'HuggingFace');
+      if (!r.ok) throw new Error(d.error?.message || 'HuggingFace error');
+      const replyText = d.choices?.at(0)?.message?.content;
+      if (!replyText) throw new Error('Empty HuggingFace response');
+      return { text: replyText, engine: `HF-${modelName.split('/').pop().toUpperCase()}` };
+    }
+
+    const fallbackChain = [];
+    if (isTruthMode) {
       fallbackChain.push(
-        () => callGemini(prompt, 'gemini-2.5-flash', false),
+        () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free'),
+        () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition'),
+        () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
+        () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-70b'),
+        () => callFeatherless(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
+        () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
+        () => callFeatherless(prompt, 'failspy/Llama-3-70B-Instruct-abliterated'),
+        () => callHuggingFace(prompt, 'Qwen/Qwen2.5-72B-Instruct'),
+        () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B')
+      );
+    } else {
+      if (incomingImage) {
+        fallbackChain.push(
+          () => callGemini(prompt, 'gemini-2.5-flash', false),
+          () => callGemini(prompt, 'gemini-2.5-pro', false)
+        );
+      } else if (webMode) {
+        fallbackChain.push(
+          () => callGemini(prompt, 'gemini-2.5-pro', true),
+          () => callGemini(prompt, 'gemini-2.5-flash', true)
+        );
+      }
+      fallbackChain.push(
         () => callGemini(prompt, 'gemini-2.5-pro', false),
-        () => callGemini(prompt, 'gemini-flash-latest', false)
-      );
-    } else if (isTruthMode) {
-      fallbackChain.push(
-        () => callOpenRouter(prompt, 'deepseek/deepseek-r1:free'),
-        () => callOpenRouter(prompt, 'openrouter/auto'),
-        () => callGroq(prompt, 'llama-3.1-8b-instant'),
-        () => callGemini(prompt, 'gemini-2.5-flash', false)
-      );
-    } else if (webMode) {
-      fallbackChain.push(
-        () => callGemini(prompt, 'gemini-2.5-pro', true),
-        () => callGemini(prompt, 'gemini-2.5-flash', true),
-        () => callGemini(prompt, 'gemini-flash-latest', true)
+        () => callGemini(prompt, 'gemini-2.5-flash', false),
+        () => callGroq(prompt, 'llama-3.1-8b-instant')
       );
     }
-    fallbackChain.push(
-      () => callGemini(prompt, 'gemini-2.5-pro', false),
-      () => callGemini(prompt, 'gemini-2.5-flash', false),
-      () => callGemini(prompt, 'gemini-flash-latest', false),
-      () => callOpenRouter(prompt, 'deepseek/deepseek-r1:free'),
-      () => callOpenRouter(prompt, 'qwen/qwen-2.5-coder-32b-instruct:free'),
-      () => callOpenRouter(prompt, 'openrouter/auto'),
+      
       () => callGroq(prompt, 'llama-3.1-8b-instant'),
       () => callGemini(prompt, 'gemini-flash-lite-latest', false)
     );
