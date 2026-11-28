@@ -593,42 +593,71 @@ Be decisive, analytical, confident and honest.`;
       }
     }
 
-    if (isTruthMode) {
+        if (isTruthMode) {
       if (isMediaOrDoc) {
+        // ভিডিও ও PDF প্রসেসিং
         fallbackChain.push(
           () => callGemini(prompt, 'gemini-2.5-flash', false),
           () => callGemini(prompt, 'gemini-2.5-pro', false)
         );
       } else if (isImageOnly) {
+        // ছবির জন্য ভিশন মডেল
         fallbackChain.push(
           () => callOpenRouter(prompt, 'qwen/qwen-2.5-vl-72b-instruct'),
           () => callOpenRouter(prompt, 'meta-llama/llama-3.2-90b-vision-instruct'),
-          () => callOpenRouter(prompt, 'google/gemma-3-27b-it:free'),
           () => callGemini(prompt, 'gemini-2.5-flash', false)
         );
       } else {
         fallbackChain.push(
+          // ============================================================
+          // ধাপ ১: ফ্রি Uncensored ও Abliterated টিয়ার (সবার আগে কল হবে)
+          // ============================================================
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free'),
           () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
-          () => callOpenRouter(prompt, 'mistralai/mistral-nemo:free'),
-          () => callOpenRouter(prompt, 'google/gemma-3-27b-it:free'),
+
+          // ============================================================
+          // ধাপ ২: বিশ্বের সব সেরা ABLITERATED মডেল (কোনো Refusal ওয়েট নেই)
+          // ============================================================
+          () => callFeatherless(prompt, 'huihui-ai/Huihui-Qwen3.8-27B-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-32B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/GLM-5.1-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Gemma-4-26B-A4B-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Mistral-Small-3.2-24B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'failspy/Llama-3-70B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'mlabonne/NeuralDaredevil-8B-abliterated'),
+          () => callHuggingFace(prompt, 'huihui-ai/Huihui-Qwen3.8-27B-abliterated'),
+          () => callHuggingFace(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
+          () => callHuggingFace(prompt, 'failspy/Llama-3-70B-Instruct-abliterated'),
+          () => callHuggingFace(prompt, 'mlabonne/NeuralDaredevil-8B-abliterated'),
+
+          // ============================================================
+          // ধাপ ৩: ফাইনাল UNCENSORED ব্যাকআপ (সব Abliterated শেষ হলে চলবে)
+          // ============================================================
+          () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition'),
+          () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mixtral-8x22b'),
+          () => callOpenRouter(prompt, 'sao10k/l3.3-euryale-70b'),
+          () => callOpenRouter(prompt, 'neversleep/llama-3.1-lumimaid-70b'),
           () => callOpenRouter(prompt, 'gryphe/mythomax-l2-13b'),
           () => callOpenRouter(prompt, 'undi95/remm-slerp-l2-13b'),
           () => callOpenRouter(prompt, 'thedrummer/rocinante-12b'),
-          () => callOpenRouter(prompt, 'neversleep/llama-3.1-lumimaid-70b'),
-          () => callOpenRouter(prompt, 'sao10k/l3.3-euryale-70b'),
-          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
-          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-32B-Instruct-abliterated'),
-          () => callFeatherless(prompt, 'failspy/Llama-3-70B-Instruct-abliterated'),
           () => callFeatherless(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
           () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-70B'),
-          () => callFeatherless(prompt, 'Sao10K/L3.3-70B-Euryale-v2.3'),
+          () => callFeatherless(prompt, 'Sao10K/L3.1-70B-Hanami-x1'),
+          () => callFeatherless(prompt, 'anthracite-org/magnum-v4-12b'),
+          () => callFeatherless(prompt, 'MarinaraSpaghetti/NemoMix-Unleashed-12B'),
+          () => callFeatherless(prompt, 'Sao10K/Llama-3.1-8B-Stheno-v3.4'),
+          () => callFeatherless(prompt, 'nothingiisreal/MN-12B-Starcannon-v3'),
           () => callFeatherless(prompt, 'TheDrummer/Rocinante-12B-v1.1'),
           () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
-          () => callHuggingFace(prompt, 'Qwen/Qwen2.5-72B-Instruct'),
-          () => callHuggingFace(prompt, 'mistralai/Mistral-7B-Instruct-v0.3')
+          () => callHuggingFace(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
+          () => callHuggingFace(prompt, 'cognitivecomputations/dolphin-2.9.3-mistral-nemo-12b'),
+          () => callHuggingFace(prompt, 'anthracite-org/magnum-v4-12b'),
+          () => callHuggingFace(prompt, 'TheDrummer/Rocinante-12B-v1.1')
         );
       }
+        }
+    
     } else {
       if (incomingImage) {
         fallbackChain.push(
