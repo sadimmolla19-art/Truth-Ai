@@ -618,7 +618,9 @@ Be decisive, analytical, confident and honest.`;
           // ============================================================
           // ধাপ ২: বিশ্বের সব সেরা ABLITERATED মডেল (কোনো Refusal ওয়েট নেই)
           // ============================================================
-          () => callFeatherless(prompt, 'huihui-ai/Huihui-Qwen3.8-27B-abliterated'),
+        () => callFeatherless(prompt, 'huihui-ai/Qwen3.6-35B-A3B-abliterated'),
+          
+        () => callFeatherless(prompt, 'huihui-ai/Huihui-Qwen3.8-27B-abliterated'),
           () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
           () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-32B-Instruct-abliterated'),
           () => callFeatherless(prompt, 'huihui-ai/GLM-5.1-abliterated'),
@@ -635,6 +637,8 @@ Be decisive, analytical, confident and honest.`;
           // ধাপ ৩: ফাইনাল UNCENSORED ব্যাকআপ (সব Abliterated শেষ হলে চলবে)
           // ============================================================
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition'),
+          () => callFeatherless(prompt, 'Nimbz/Gemma-4-Gembrain-X-Core-31B'),
+          
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mixtral-8x22b'),
           () => callOpenRouter(prompt, 'sao10k/l3.3-euryale-70b'),
           () => callOpenRouter(prompt, 'neversleep/llama-3.1-lumimaid-70b'),
