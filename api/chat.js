@@ -464,6 +464,20 @@ Be decisive, analytical, confident and honest.`;
 
     async function callOpenRouter(userText, modelName) {
       if (!OPENROUTER_KEY) throw new Error('No OpenRouter Key');
+            const userContent = incomingImage
+        ? [
+            { type: 'text', text: userText },
+            {
+              type: 'image_url',
+              image_url: {
+                url: incomingImage.startsWith('data:')
+                  ? incomingImage
+                  : `data:${incomingMime};base64,${incomingImage}`
+              }
+            }
+          ]
+        : userText;
+
       const r = await fetchWithTimeout(OPENROUTER_URL, {
         method: 'POST',
         headers: {
@@ -474,12 +488,15 @@ Be decisive, analytical, confident and honest.`;
         },
         body: JSON.stringify({
           model: modelName,
+          temperature: 0.7,
+          max_tokens: 4096,
           messages: [
             { role: 'system', content: systemPrompt + liveMarketFeed + headlessReport + conversationMemory },
-            { role: 'user', content: userText }
+            { role: 'user', content: userContent }
           ]
         })
       }, 25000);
+      
       const d = await parseSafeJson(r, 'OpenRouter');
       if (!r.ok) throw new Error(d.error?.message || 'OpenRouter quota/error');
             const replyText = d.choices?.at(0)?.message?.content;
@@ -541,18 +558,23 @@ Be decisive, analytical, confident and honest.`;
     }
 
     const fallbackChain = [];
-    if (isTruthMode) {
-      fallbackChain.push(
-        () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free'),
-        () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition'),
-        () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
-        () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-70b'),
-        () => callFeatherless(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
-        () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
-        () => callFeatherless(prompt, 'failspy/Llama-3-70B-Instruct-abliterated'),
-        () => callHuggingFace(prompt, 'Qwen/Qwen2.5-72B-Instruct'),
-        () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B')
-      );
+        if (isTruthMode) {
+      if (incomingImage) {
+        fallbackChain.push(
+          () => callOpenRouter(prompt, 'qwen/qwen-2.5-vl-72b-instruct'),
+          () => callOpenRouter(prompt, 'meta-llama/llama-3.2-90b-vision-instruct'),
+          () => callOpenRouter(prompt, 'google/gemma-3-27b-it:free')
+        );
+      } else {
+        fallbackChain.push(
+          () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
+          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
+          () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free'),
+          () => callFeatherless(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
+          () => callFeatherless(prompt, 'failspy/Llama-3-70B-Instruct-abliterated'),
+          () => callHuggingFace(prompt, 'Qwen/Qwen2.5-72B-Instruct')
+        );
+      }
     } else {
       if (incomingImage) {
         fallbackChain.push(
