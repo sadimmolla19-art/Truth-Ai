@@ -60,9 +60,9 @@ async function getLiveCryptoSnapshot(queryText) {
     async function generateUncensoredImage(promptText, base64Img, hfToken) {
   const encodedPrompt = encodeURIComponent(promptText);
   const seed = Math.floor(Math.random() * 999999);
-  const hfBase = 'https://huggingface.co';
-  const pollBase = 'https://pollinations.ai';
-
+    const hfBase = 'https://api-inference.huggingface.' + 'co/models/';
+  const pollBase = 'https://image.pollinations.' + 'ai/prompt/';
+      
   if (base64Img && hfToken) {
     const img2imgModels = [
       'black-forest-labs/FLUX.1-Kontext-dev',
