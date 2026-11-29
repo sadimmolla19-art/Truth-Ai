@@ -56,7 +56,6 @@ async function getLiveCryptoSnapshot(queryText) {
     return '';
   }
 }
-
 async function generateUncensoredImage(promptText, base64Img, hfToken) {
   const encodedPrompt = encodeURIComponent(promptText);
   const seed = Math.floor(Math.random() * 999999);
@@ -64,7 +63,10 @@ async function generateUncensoredImage(promptText, base64Img, hfToken) {
   if (base64Img && hfToken) {
     const img2imgModels = [
       'black-forest-labs/FLUX.1-Kontext-dev',
-      'Qwen/Qwen-Image-Edit'
+      'Qwen/Qwen-Image-Edit',
+      'stabilityai/stable-diffusion-xl-refiner-1.0',
+      'timbrooks/instruct-pix2pix',
+      'lllyasviel/sd-controlnet-canny'
     ];
     for (const model of img2imgModels) {
       try {
@@ -78,38 +80,81 @@ async function generateUncensoredImage(promptText, base64Img, hfToken) {
             inputs: promptText,
             parameters: { image: base64Img.replace(/^data:image\/\w+;base64,/, '') }
           })
-        }, 45000);
+        }, 40000);
         if (r.ok) {
           const buf = await r.arrayBuffer();
           return {
             imageUrl: `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`,
-            engine: `UNCENSORED-IMG2IMG (${model.split('/').pop()})`
+            engine: `IMG2IMG (${model.split('/').pop()})`
           };
         }
       } catch {}
     }
   }
-
-  const fallbackUrls = [
-    `https://pollinations.ai{encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true&safe=false&model=flux`,
-    `https://pollinations.ai{encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true&safe=false&model=turbo`
-  ];
-
-  for (const imgUrl of fallbackUrls) {
+    const fallbackEngines = ['flux', 'flux-realism', 'flux-anime', 'flux-3d', 'any-dark', 'turbo'];
+  for (const eng of fallbackEngines) {
     try {
+      const imgUrl = `https://pollinations.ai{encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true&safe=false&model=${eng}`;
       const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 35000);
       if (r.ok) {
         const buf = await r.arrayBuffer();
         return {
           imageUrl: `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`,
-          engine: 'TRUTH-AI UNLIMITED IMAGE ENGINE'
+          engine: `FREE-IMAGE (${eng.toUpperCase()})`
         };
       }
     } catch {}
   }
 
-  throw new Error('Image server busy, try again in a moment.');
+  throw new Error('Image server busy, please retry.');
 }
+
+  if (hfToken) {
+    const hfImageModels = [
+      'black-forest-labs/FLUX.1-dev',
+      'black-forest-labs/FLUX.1-schnell',
+      'stabilityai/stable-diffusion-xl-base-1.0',
+      'stabilityai/stable-diffusion-3.5-large',
+      'stabilityai/stable-diffusion-3.5-large-turbo',
+      'stabilityai/stable-diffusion-3-medium-diffusers',
+      'runwayml/stable-diffusion-v1-5',
+      'prompthero/openjourney-v4',
+      'prompthero/openjourney',
+      'SG161222/Realistic_Vision_V5.1_noVAE',
+      'SG161222/RealVisXL_V4.0',
+      'Lykon/DreamShaper',
+      'Lykon/dreamshaper-xl-1-0',
+      'cagliostrolab/animagine-xl-3.1',
+      'Linaqruf/anything-v3.0',
+      'gsdf/Counterfeit-V2.5',
+      'stablediffusionapi/deliberate-v2',
+      'stablediffusionapi/juggernaut-xl-v9',
+      'PlaygroundAI/playground-v2.5-1024px-aesthetic',
+      'Kwai-Kolors/Kolors',
+      'THUDM/CogView3-Plus-3B',
+      'ByteDance/SDXL-Lightning'
+    ];
+    for (const model of hfImageModels) {
+      try {
+        const r = await fetchWithTimeout(`https://huggingface.co{model}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${hfToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ inputs: promptText })
+        }, 30000);
+        if (r.ok) {
+          const buf = await r.arrayBuffer();
+          return {
+            imageUrl: `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`,
+            engine: `HF-IMAGE (${model.split('/').pop()})`
+          };
+        }
+      } catch {}
+    }
+  }
+  
   module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -709,6 +754,30 @@ MANDATORY RULES:
           () => callHuggingFace(prompt, 'cognitivecomputations/dolphin-2.9.3-mistral-nemo-12b'),
           () => callHuggingFace(prompt, 'anthracite-org/magnum-v4-12b'),
           () => callHuggingFace(prompt, 'TheDrummer/Rocinante-12B-v1.1')
+              
+        () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-70B'),
+        () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
+        () => callFeatherless(prompt, 'cognitivecomputations/dolphin-2.9.4-llama3.1-8b'),
+        () => callFeatherless(prompt, 'cognitivecomputations/dolphin-2.9.2-qwen2-72b'),
+        () => callFeatherless(prompt, 'Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2'),
+        () => callFeatherless(prompt, 'mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated'),
+        () => callFeatherless(prompt, 'mlabonne/Qwen2.5-7B-Instruct-abliterated'),
+        () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-32B-Instruct-abliterated'),
+        () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-14B-Instruct-abliterated'),
+        () => callFeatherless(prompt, 'huihui-ai/DeepSeek-R1-Distill-Qwen-32B-abliterated'),
+        () => callFeatherless(prompt, 'huihui-ai/Mistral-Small-24B-Instruct-2501-abliterated'),
+        () => callFeatherless(prompt, 'Sao10K/L3.1-70B-Euryale-v2.2'),
+        () => callFeatherless(prompt, 'Gryphe/MythoMax-L2-13b'),
+        () => callFeatherless(prompt, 'teknium/OpenHermes-2.5-Mistral-7B'),
+        () => callFeatherless(prompt, 'KoboldAI/LLaMA2-13B-Tiefighter'),
+        () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
+        () => callHuggingFace(prompt, 'mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated'),
+        () => callHuggingFace(prompt, 'huihui-ai/Qwen2.5-7B-Instruct-abliterated'),
+        () => callHuggingFace(prompt, 'mistralai/Mistral-Nemo-Instruct-2407'),
+        () => callHuggingFace(prompt, 'Qwen/Qwen2.5-Coder-32B-Instruct'),
+        () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
+        () => callOpenRouter(prompt, 'mistralai/mistral-nemo:free')
+          
         );
       }
     } else {
