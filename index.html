@@ -1978,7 +1978,9 @@ setInterval(function() {
     return response;
   };
 })();
-      // 🎨 Filterless Image Creator + Side Customize Panel
+    
+    // 🎨 Filterless Image Creator (Text-to-Image + Gallery Image-to-Image + Side Customize)
+  window._flBase64Img = '';
   const flModal = document.createElement('div');
   flModal.id = 'satyexa-filterless-img-modal';
   flModal.style.cssText = 'display:none;position:fixed;inset:0;z-index:2147483647;background:#030712;color:#f8fafc;flex-direction:column;font-family:sans-serif;overflow-y:auto;';
@@ -1991,10 +1993,19 @@ setInterval(function() {
       </div>
     </div>
     <div style="max-width:720px;width:100%;margin:16px auto;padding:0 14px;display:flex;flex-direction:column;gap:12px;">
-      <textarea id="fl-prompt-in" rows="3" placeholder="Write your exact order (No restrictions, obeys every instruction)..." style="width:100%;padding:12px;background:#0f172a;border:1px solid #38bdf8;border-radius:10px;color:#fff;font-size:14px;"></textarea>
+      <div style="display:flex;align-items:center;gap:10px;background:#0f172a;padding:10px 12px;border:1px dashed #38bdf8;border-radius:10px;">
+        <label style="background:#0284c7;color:#fff;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:bold;cursor:pointer;white-space:nowrap;">
+          📁 Gallery Photo (Img2Img)
+          <input type="file" id="fl-img-file" accept="image/*" style="display:none;" onchange="window._handleFlGallery(this)" />
+        </label>
+        <span id="fl-img-name" style="font-size:12px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Optional: Select photo from gallery to edit</span>
+        <button type="button" id="fl-clear-img" onclick="window._clearFlGallery()" style="display:none;background:#ef4444;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;">✕</button>
+      </div>
+      <img id="fl-preview-thumb" style="display:none;max-height:140px;width:fit-content;border-radius:8px;border:1px solid #334155;" />
+      <textarea id="fl-prompt-in" rows="3" placeholder="Write your exact order (e.g., Make anime style, change outfit, or generate new image)..." style="width:100%;padding:12px;background:#0f172a;border:1px solid #38bdf8;border-radius:10px;color:#fff;font-size:14px;"></textarea>
       <button type="button" id="fl-gen-btn" onclick="window._runFilterlessCreator()" style="width:100%;padding:12px;background:linear-gradient(135deg,#10b981,#0284c7);color:#fff;border:none;border-radius:10px;font-weight:bold;font-size:15px;cursor:pointer;">🚀 Generate Filterless Image</button>
-      <div id="fl-output-box" style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center;">
-        <span style="color:#64748b;font-size:13px;">Ready! Click ⚙️ Customize on top-right to pick model & size.</span>
+      <div id="fl-output-box" style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center;">
+        <span style="color:#64748b;font-size:13px;">Upload a gallery photo for Image-to-Image OR just write a prompt to generate!</span>
       </div>
     </div>
     <div id="fl-custom-drawer" style="position:fixed;top:0;right:-320px;width:290px;height:100vh;background:#0f172a;border-left:2px solid #f59e0b;padding:16px;z-index:2147483647;transition:0.25s;display:flex;flex-direction:column;gap:10px;">
@@ -2004,7 +2015,7 @@ setInterval(function() {
       </div>
       <label style="font-size:12px;color:#cbd5e1;">Filterless Model:</label>
       <select id="fl-model-sel" style="background:#020617;color:#fff;border:1px solid #334155;padding:8px;border-radius:8px;">
-        <option value="auto">Auto (Best Filterless Chain)</option>
+        <option value="auto">Auto (Best Filterless + Img2Img)</option>
         <option value="flux-realism">Airforce FLUX Realism</option>
         <option value="flux-anime">Airforce FLUX Anime</option>
         <option value="anydark">AnyDark Uncensored</option>
@@ -2022,17 +2033,42 @@ setInterval(function() {
   `;
   document.body.appendChild(flModal);
 
+  window._handleFlGallery = function(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      window._flBase64Img = e.target.result;
+      document.getElementById('fl-img-name').innerText = file.name;
+      document.getElementById('fl-clear-img').style.display = 'inline-block';
+      const thumb = document.getElementById('fl-preview-thumb');
+      thumb.src = window._flBase64Img;
+      thumb.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window._clearFlGallery = function() {
+    window._flBase64Img = '';
+    document.getElementById('fl-img-file').value = '';
+    document.getElementById('fl-img-name').innerText = 'Optional: Select photo from gallery to edit';
+    document.getElementById('fl-clear-img').style.display = 'none';
+    document.getElementById('fl-preview-thumb').style.display = 'none';
+  };
+
   window._runFilterlessCreator = async function() {
     const p = document.getElementById('fl-prompt-in').value.trim();
     if (!p) return alert('Write your prompt first!');
     const btn = document.getElementById('fl-gen-btn'), out = document.getElementById('fl-output-box');
     const mod = document.getElementById('fl-model-sel').value, sz = document.getElementById('fl-size-sel').value;
     btn.disabled = true; btn.innerText = '⏳ Generating...';
-    out.innerHTML = '<p style="color:#38bdf8;">Obeying user order directly via Satyexa Backend...</p>';
+    out.innerHTML = `<p style="color:#38bdf8;">${window._flBase64Img ? 'Editing Gallery Photo (Img2Img)...' : 'Generating Filterless Image...'}</p>`;
     try {
+      const payload = { message: 'Create image: ' + p, generateImage: true, model: mod, size: sz };
+      if (window._flBase64Img) payload.image = window._flBase64Img;
       const r = await fetch('/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: 'Create image: ' + p, generateImage: true, model: mod, size: sz })
+        body: JSON.stringify(payload)
       });
       const d = await r.json();
       if (!r.ok || !d.generatedImage) throw new Error(d.error || d.reply || 'Generation failed');
@@ -2049,6 +2085,7 @@ setInterval(function() {
       );
     }
   }, 500);
+    
     
 </script>
   
