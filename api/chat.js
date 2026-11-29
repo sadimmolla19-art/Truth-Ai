@@ -62,7 +62,7 @@ async function getLiveCryptoSnapshot(queryText) {
 async function generateUncensoredImage(promptText, base64Img, hfToken, airforceKey, cfToken, cfAccountId) {
   const encodedPrompt = encodeURIComponent(promptText);
   const seed = Math.floor(Math.random() * 999999);
-  const hfBase = 'https://huggingface.co';
+    const hfBase = 'https://huggingface.co';
   const pollBase = 'https://pollinations.ai';
   const airforceUrl = 'https://api.airforce';
 
@@ -114,7 +114,7 @@ async function generateUncensoredImage(promptText, base64Img, hfToken, airforceK
         }, 15000);
         if (r.ok) {
           const data = await r.json().catch(() => null);
-          const imgUrl = data?.data?.[0]?.url || data?.url;
+                    const imgUrl = data?.data?.[0]?.url || data?.url;
           const b64 = data?.data?.[0]?.b64_json;
           if (b64) {
             return { imageUrl: 'data:image/jpeg;base64,' + b64, engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
@@ -139,7 +139,8 @@ async function generateUncensoredImage(promptText, base64Img, hfToken, airforceK
     ];
     for (const model of cfModels) {
       try {
-        const cfUrl = `https://cloudflare.com{cfAccountId}/ai/run/${model}`;
+              const cfUrl = `https://cloudflare.com{cfAccountId}/ai/run/${model}`;
+    
         const r = await fetchWithTimeout(cfUrl, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + cfToken, 'Content-Type': 'application/json' },
