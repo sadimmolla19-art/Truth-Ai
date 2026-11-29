@@ -1291,25 +1291,38 @@ setInterval(function() {
     const sideDeployBtn = Array.from(document.querySelectorAll('button, div')).find(el => el.innerText && el.innerText.includes('Universal Deploy Studio'));
     if (sideDeployBtn && !sideDeployBtn.dataset.wired) {
       sideDeployBtn.dataset.wired = 'true';
-      sideDeployBtn.onclick = function() {
-        const bottomDeploy = Array.from(document.querySelectorAll('button')).find(b => b.innerText && b.innerText.includes('Deploy Studio'));
-        if (bottomDeploy) bottomDeploy.click();
-      };
-    }
-  }
-  injectTopControls();
-  setInterval(injectTopControls, 800);
-
-  // 2. Allow Video, PDF, Image & Code Files
-  const fileInp = document.getElementById('imageUpload');
+        const fileInp = document.getElementById('imageUpload');
   if (fileInp) fileInp.setAttribute('accept', 'image/*,video/*,.pdf,.txt,.py,.js,.html,.doc,.docx');
+
+  // গ্যালারি বাটনের জন্য আলাদা ইমেজ পিকার (সরাসরি ফটো বার খুলবে)
+  let galleryOnlyInp = document.getElementById('galleryOnlyUpload');
+  if (!galleryOnlyInp) {
+    galleryOnlyInp = document.createElement('input');
+    galleryOnlyInp.type = 'file';
+    galleryOnlyInp.id = 'galleryOnlyUpload';
+    galleryOnlyInp.accept = 'image/*';
+    galleryOnlyInp.style.display = 'none';
+    galleryOnlyInp.onchange = (e) => window.handleImageUpload(e);
+    document.body.appendChild(galleryOnlyInp);
+  }
+
   document.querySelectorAll('button').forEach(btn => {
     const txt = (btn.innerText + ' ' + (btn.title || '') + ' ' + (btn.getAttribute('onclick') || '')).toLowerCase();
-    if (txt.includes('image') || txt.includes('gallery') || txt.includes('camera') || txt.includes('clip') || txt.includes('attach')) {
-      btn.onclick = (ev) => { ev.preventDefault(); if (fileInp) fileInp.click(); };
+    if (txt.includes('gallery') || btn.innerText.includes('🖼️')) {
+      btn.onclick = (ev) => { ev.preventDefault(); galleryOnlyInp.click(); };
+    } else if (txt.includes('camera') || btn.innerText.includes('📷')) {
+      btn.onclick = (ev) => {
+        ev.preventDefault();
+        if (fileInp) { fileInp.setAttribute('accept', 'image/*'); fileInp.setAttribute('capture', 'environment'); fileInp.click(); }
+      };
+    } else if (txt.includes('clip') || txt.includes('attach') || btn.innerText.includes('📎')) {
+      btn.onclick = (ev) => {
+        ev.preventDefault();
+        if (fileInp) { fileInp.removeAttribute('capture'); fileInp.setAttribute('accept', '.pdf,.txt,.py,.js,.html,.doc,.docx,video/*'); fileInp.click(); }
+      };
     }
   });
-  
+      
   window.handleImageUpload = function(e) {
       const file = e.target.files && e.target.files[0];
     
