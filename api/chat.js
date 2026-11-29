@@ -93,41 +93,35 @@ async function getLiveCryptoSnapshot(queryText) {
     }
   }
           
-        // ৪. প্রাইমারি লেয়ার: Api.Airforce (জিরো সেন্সরশিপ, অটো স্টাইল রাউটিং)
+      // ৪. প্রাইমারি লেয়ার: Api.Airforce (নতুন এন্ডপয়েন্ট + দ্রুত ফলব্যাক)
   if (airforceKey) {
     const airforceModels = isAnime
-      ? ['flux-anime', 'flux-3d', 'anydark', 'flux', 'z-image-turbo', 'sd3-turbo']
-      : ['flux-realism', 'flux', 'anydark', 'z-image-turbo', 'sd3-turbo', 'flux-3d', 'flux-anime'];
+      ? ['flux-anime', 'flux-3d', 'anydark', 'flux']
+      : ['flux-realism', 'flux', 'anydark', 'flux-3d'];
 
     for (const model of airforceModels) {
       try {
-        const r = await fetchWithTimeout(airforceUrl, {
-          method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + airforceKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: model, prompt: cleanPrompt, size: '1024x1024' })
-        }, 12000);
+        const afGetUrl = `https://api.airforce{model}&prompt=${encodeURIComponent(cleanPrompt)}&size=1024x1024`;
+        const r = await fetchWithTimeout(afGetUrl, {
+          method: 'GET',
+          headers: { 'Authorization': 'Bearer ' + airforceKey }
+        }, 10000);
         if (r.ok) {
-          const data = await r.json().catch(() => null);
-          const imgUrl = data?.data?.[0]?.url || data?.url;
-          const b64 = data?.data?.[0]?.b64_json;
-          if (b64) return { imageUrl: 'data:image/jpeg;base64,' + b64, engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
-          if (imgUrl) {
-            const imgRes = await fetchWithTimeout(imgUrl, { method: 'GET' }, 10000);
-            if (imgRes.ok) {
-              const buf = await imgRes.arrayBuffer();
-              if (buf.byteLength > 2000) return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
-            }
+          const buf = await r.arrayBuffer();
+          if (buf.byteLength > 2000) {
+            return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
           }
         } else {
           debugErrors.push(`AF-${model}:${r.status}`);
-          if (r.status === 401 || r.status === 403 || r.status === 429) break;
+          break;
         }
       } catch (e) {
-        debugErrors.push(`AF-${model}:${e.message}`);
+        debugErrors.push(`AF:${e.message}`);
         break;
       }
     }
   }
+          
 
   // ৫. সেকেন্ডারি লেয়ার: Cloudflare Workers AI (ওপেন-ওয়েট সুপার ফাস্ট)
   if (cfToken && cfAccountId) {
