@@ -1866,6 +1866,143 @@ setInterval(function() {
     return response;
   };
   </script>
+ <script>
+(function() {
+  // ১. Truth Mode বাটন ফিক্স
+  function ensureTruthButton() {
+    const modeSelect = document.getElementById('modelSelect');
+    if (modeSelect && !document.getElementById('stx-truth-toggle')) {
+      const btn = document.createElement('button');
+      btn.id = 'stx-truth-toggle';
+      btn.type = 'button';
+      btn.style.cssText = 'margin-left:6px; padding:6px 10px; border-radius:8px; border:1px solid #ef4444; background:#1e1b4b; color:#fca5a5; font-weight:bold; font-size:12px; cursor:pointer;';
+      btn.innerText = window.satyexaTruthMode ? '🔥 TRUTH: ON' : '⚡ TRUTH: OFF';
+      btn.onclick = () => {
+        window.satyexaTruthMode = !window.satyexaTruthMode;
+        btn.innerText = window.satyexaTruthMode ? '🔥 TRUTH: ON' : '⚡ TRUTH: OFF';
+        btn.style.background = window.satyexaTruthMode ? '#991b1b' : '#1e1b4b';
+      };
+      modeSelect.parentNode.insertBefore(btn, modeSelect.nextSibling);
+    }
+  }
+  setInterval(ensureTruthButton, 1000);
+
+  // ২. গ্যালারি, ক্যামেরা এবং PDF/ভিডিও আপলোড ফিক্স
+  const fileInp = document.getElementById('imageUpload');
+  if (fileInp) fileInp.setAttribute('accept', 'image/*,video/*,.pdf,.txt,.py,.js,.html,.doc,.docx');
+
+  let galleryInp = document.getElementById('stxGalleryOnly');
+  if (!galleryInp) {
+    galleryInp = document.createElement('input');
+    galleryInp.type = 'file';
+    galleryInp.id = 'stxGalleryOnly';
+    galleryInp.accept = 'image/*';
+    galleryInp.style.display = 'none';
+    galleryInp.onchange = (e) => handleMediaSelect(e);
+    document.body.appendChild(galleryInp);
+  }
+
+  function handleMediaSelect(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 4.2 * 1024 * 1024) {
+      alert('⚠️ ফাইল সাইজ ৪ MB-এর বেশি! দয়া করে ছোট ফাইল দিন।');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function() {
+      window.attachedImage = reader.result;
+      window.attachedFilePayload = {
+        data: reader.result,
+        name: file.name,
+        type: file.type || 'application/octet-stream'
+      };
+      const previewBox = document.getElementById('previewBox');
+      const previewImg = document.getElementById('previewImg');
+      if (previewBox) {
+        previewBox.classList.remove('hidden');
+        const span = previewBox.querySelector('span');
+        if (file.type.startsWith('image/') && previewImg) {
+          previewImg.src = reader.result;
+          previewImg.style.display = 'block';
+          if (span) span.innerText = '🖼️ ' + file.name + ' (Ready)';
+        } else {
+          if (previewImg) previewImg.style.display = 'none';
+          if (span) span.innerText = '📎 ' + file.name + ' (Ready)';
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  }
+
+  document.querySelectorAll('button').forEach(btn => {
+    const txt = (btn.innerText + ' ' + (btn.title || '') + ' ' + (btn.getAttribute('onclick') || '')).toLowerCase();
+    if (txt.includes('gallery') || btn.innerText.includes('🖼️')) {
+      btn.onclick = (ev) => { ev.preventDefault(); galleryInp.click(); };
+    } else if (txt.includes('camera') || btn.innerText.includes('📷')) {
+      btn.onclick = (ev) => {
+        ev.preventDefault();
+        if (fileInp) {
+          fileInp.setAttribute('accept', 'image/*');
+          fileInp.setAttribute('capture', 'environment');
+          fileInp.onchange = handleMediaSelect;
+          fileInp.click();
+        }
+      };
+    } else if (txt.includes('clip') || txt.includes('attach') || btn.innerText.includes('📎')) {
+      btn.onclick = (ev) => {
+        ev.preventDefault();
+        if (fileInp) {
+          fileInp.removeAttribute('capture');
+          fileInp.setAttribute('accept', '.pdf,.txt,.py,.js,.html,.doc,.docx,video/*');
+          fileInp.onchange = handleMediaSelect;
+          fileInp.click();
+        }
+      };
+    }
+  });
+
+  // ৩. Truth AI সার্ভারের জন্য Image-to-Image ও Media ডেটা পাঠানো
+  const origFetch = window.fetch;
+  window.fetch = async function(resource, config) {
+    if (typeof resource === 'string' && resource.includes('/api/chat') && config && config.body) {
+      try {
+        const bodyObj = JSON.parse(config.body);
+        const lastMsgObj = (bodyObj.messages && bodyObj.messages.length) ? bodyObj.messages[bodyObj.messages.length - 1] : null;
+        const lastText = lastMsgObj ? (lastMsgObj.text || '') : '';
+        const wantsImgGen = /(generate|create|draw|make|edit|transform|convert|change|turn into|remix|ছবি|পিকচার|বানাও|তৈরি|এডিট|পরিবর্তন)/i.test(lastText);
+
+        if (window.attachedFilePayload) {
+          const payload = { ...window.attachedFilePayload };
+          bodyObj.imageBase64 = payload.data;
+          bodyObj.fileData = payload.data;
+          bodyObj.fileName = payload.name;
+          bodyObj.mimeType = payload.type;
+
+          if (payload.type.startsWith('image/') && wantsImgGen && lastMsgObj) {
+            bodyObj.imageToImage = true;
+            if (!/generate image|create image|ছবি বানাও|ছবি তৈরি/i.test(lastText)) {
+              lastMsgObj.text = `generate image (image-to-image): ${lastText}`;
+            }
+          }
+          window.attachedFilePayload = null;
+          window.attachedImage = null;
+          const previewBox = document.getElementById('previewBox');
+          if (previewBox) previewBox.classList.add('hidden');
+        } else if (wantsImgGen && lastMsgObj && !/generate image|create image|ছবি বানাও|ছবি তৈরি/i.test(lastText)) {
+          lastMsgObj.text = `generate image: ${lastText}`;
+        }
+
+        bodyObj.truthMode = !!window.satyexaTruthMode;
+        config.body = JSON.stringify(bodyObj);
+      } catch (e) {}
+    }
+    return origFetch.apply(this, arguments);
+  };
+})();
+          </script>
   
   
 </body>
