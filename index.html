@@ -1357,7 +1357,8 @@ setInterval(function() {
     }
     const resDiv = document.getElementById('imageResult');
     const seed = Math.floor(Math.random() * 999999);
-    const url = 'https://pollinations.ai' + '/prompt/' + encodeURIComponent(prompt + ', ultra detailed, 8k resolution, masterpiece') + '?width=1024&height=1024&seed=' + seed + '&nologo=true&model=flux';
+    const url = 'https://image.pollinations.ai' + '/prompt/' + encodeURIComponent(prompt + ', ultra detailed, 8k resolution, masterpiece') + '?width=1024&height=1024&seed=' + seed + '&nologo=true&model=flux';
+      
     
     resDiv.innerHTML = '<p class="small" style="color:#38bdf8;">⏳ 8K Ultra HD আর্টওয়ার্ক তৈরি হচ্ছে, ৫-১০ সেকেন্ড অপেক্ষা করুন...</p>';
 
