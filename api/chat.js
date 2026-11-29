@@ -206,8 +206,8 @@ async function getLiveCryptoSnapshot(queryText) {
     const isTruthMode = Boolean(body.truthMode || body.truth || String(body.model || '').toLowerCase().includes('truth'));
 
     const isImageGenRequest = Boolean(body.generateImage || body.imageGen) || 
-      /generate image|create image|draw|make a picture|edit this image|img2img|image to image|ছবি বানাও|ছবি তৈরি|এডিট করো/i.test(prompt);
-
+      /(create|generate|make|draw|design|edit|produce|render).*(image|picture|photo|pic|art|portrait|wallpaper|logo|chobi|pikchar)|ছবি বানা|ছবি তৈরি|ছবি আঁক|পিকচার বানা|ফটো বানা|এডিট কর|chobi bana|picture bana|photo bana|img2img|image to image/i.test(prompt);
+    
     if (isImageGenRequest) {
       const imgRes = await generateUncensoredImage(prompt, incomingImage, HF_TOKEN);
       return res.status(200).json({
