@@ -1,6 +1,7 @@
-const GEMINI_ROOT = 'https://generativelanguage.' + 'googleapis.' + 'com/v1beta/models';
+const GEMINI_ROOT = 'https://generativelanguage.googleapis.' + 'com/v1beta/models';
 const GROQ_URL = 'https://api.groq.' + 'com/openai/v1/chat/completions';
 const OPENROUTER_URL = 'https://openrouter.' + 'ai/api/v1/chat/completions';
+
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) {
   const controller = new AbortController();
