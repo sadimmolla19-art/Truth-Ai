@@ -1828,47 +1828,12 @@ setInterval(function() {
 })();
 </script>
   
-  <script>
-  // চ্যাটে ছবি ও ডাউনলোড বাটন স্বয়ংক্রিয়ভাবে যুক্ত করার স্ক্রিপ্ট
-  const origFetch = window.fetch;
-  window.fetch = async function(...args) {
-    const response = await origFetch.apply(this, args);
-    if (args[0] && String(args[0]).includes('/api/chat')) {
-      const clone = response.clone();
-      clone.json().then(data => {
-        if (data && data.generatedImage) {
-          setTimeout(() => {
-            const msgs = document.querySelectorAll('.message, .chat-message, .ai-msg, div');
-            const lastBox = Array.from(msgs).reverse().find(el => el.innerText && el.innerText.includes('Image Generated'));
-            if (lastBox && !lastBox.querySelector('.truth-img-box')) {
-              const box = document.createElement('div');
-              box.className = 'truth-img-box';
-              box.style.marginTop = '12px';
 
-              const img = document.createElement('img');
-              img.src = data.generatedImage;
-              img.style.cssText = 'max-width:100%; border-radius:12px; display:block; margin-bottom:8px;';
-
-              const btn = document.createElement('a');
-              btn.href = data.generatedImage;
-              btn.download = `TRUTH-AI-${Date.now()}.jpg`;
-              btn.innerText = '⬇️ Download Image';
-              btn.style.cssText = 'display:inline-block; padding:8px 16px; background:#2563eb; color:#fff; border-radius:8px; text-decoration:none; font-weight:bold; font-size:14px;';
-
-              box.appendChild(img);
-              box.appendChild(btn);
-              lastBox.appendChild(box);
-            }
-          }, 300);
-        }
-      }).catch(() => {});
-    }
-    return response;
-  };
- 
-    <script>
+<script>
 (function() {
-  // ১. সঠিক আইডি (engineSelect ও webBtn)-এর পাশে Truth Mode বাটন ও অপশন যুক্ত করা
+  window.satyexaTruthMode = false;
+  window.stxMultiMedia = [];
+
   function injectTruthModeUI() {
     const engineSelect = document.getElementById('engineSelect');
     const webBtn = document.getElementById('webBtn');
@@ -1899,9 +1864,18 @@ setInterval(function() {
   }
   injectTruthModeUI();
   setInterval(injectTruthModeUI, 800);
+  
+    const galleryInp = document.getElementById('galleryUpload');
+  const fileInp = document.getElementById('imageUpload');
+  if (galleryInp) {
+    galleryInp.setAttribute('accept', 'image/*,video/*');
+    galleryInp.setAttribute('multiple', 'multiple');
+  }
+  if (fileInp) {
+    fileInp.setAttribute('accept', 'image/*,video/*,.pdf,.txt,.py,.js,.html,.doc,.docx');
+    fileInp.setAttribute('multiple', 'multiple');
+  }
 
-  // ২. গ্যালারি থেকে একাধিক ছবি, ভিডিও ও PDF আপলোড সচল রাখা
-  window.stxMultiMedia = [];
   window.handleImageUpload = function(e) {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -1915,7 +1889,7 @@ setInterval(function() {
           name: file.name,
           type: file.type || 'application/octet-stream'
         });
-        attachedImage = window.stxMultiMedia[0].data;
+        window.attachedImage = window.stxMultiMedia[0].data;
 
         const previewBox = document.getElementById('previewBox');
         const previewImg = document.getElementById('previewImg');
@@ -1938,9 +1912,7 @@ setInterval(function() {
       reader.readAsDataURL(file);
     });
   };
-
-  // ৩. চ্যাট রিকোয়েস্টে Truth Mode এবং আপলোড করা সব ফাইল সঠিকভাবে পাঠানো
-  const baseFetch = window.fetch;
+    const baseFetch = window.fetch;
   window.fetch = async function(url, options) {
     if (typeof url === 'string' && url.includes('/api/chat') && options && options.body) {
       try {
@@ -1951,22 +1923,55 @@ setInterval(function() {
           body.model = 'truth-ai';
         }
         if (window.stxMultiMedia && window.stxMultiMedia.length > 0) {
-          body.imageBase64 = window.stxMultiMedia[0].data;
-          body.image = window.stxMultiMedia[0].data;
-          body.fileData = window.stxMultiMedia[0].data;
-          body.fileName = window.stxMultiMedia[0].name;
-          body.mimeType = window.stxMultiMedia[0].type;
-          body.attachments = window.stxMultiMedia;
+          const mediaCopy = [...window.stxMultiMedia];
+          body.imageBase64 = mediaCopy[0].data;
+          body.image = mediaCopy[0].data;
+          body.fileData = mediaCopy[0].data;
+          body.fileName = mediaCopy[0].name;
+          body.mimeType = mediaCopy[0].type;
+          body.attachments = mediaCopy;
           window.stxMultiMedia = [];
         }
         options.body = JSON.stringify(body);
       } catch (err) {}
     }
-    return baseFetch.apply(this, arguments);
+
+    const response = await baseFetch.apply(this, arguments);
+
+    if (typeof url === 'string' && url.includes('/api/chat')) {
+      const clone = response.clone();
+      clone.json().then(data => {
+        if (data && data.generatedImage) {
+          setTimeout(() => {
+            const msgs = document.querySelectorAll('.message, .chat-message, .ai-msg, .msg');
+            const lastBox = Array.from(msgs).reverse().find(el => el.innerText && el.innerText.includes('Image Generated')) || msgs[msgs.length - 1];
+            if (lastBox && !lastBox.querySelector('.truth-img-box')) {
+              const box = document.createElement('div');
+              box.className = 'truth-img-box';
+              box.style.marginTop = '12px';
+
+              const img = document.createElement('img');
+              img.src = data.generatedImage;
+              img.style.cssText = 'max-width:100%; border-radius:12px; display:block; margin-bottom:8px;';
+
+              const btn = document.createElement('a');
+              btn.href = data.generatedImage;
+              btn.download = `TRUTH-AI-${Date.now()}.jpg`;
+              btn.innerText = '⬇️ Download Image';
+              btn.style.cssText = 'display:inline-block; padding:8px 16px; background:#2563eb; color:#fff; border-radius:8px; text-decoration:none; font-weight:bold; font-size:14px;';
+
+              box.appendChild(img);
+              box.appendChild(btn);
+              lastBox.appendChild(box);
+            }
+          }, 300);
+        }
+      }).catch(() => {});
+    }
+    return response;
   };
 })();
 </script>
   
-(
 </body>
 </html>
