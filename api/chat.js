@@ -2,7 +2,7 @@ const GEMINI_ROOT = 'https://generativelanguage.' + 'googleapis.' + 'com/v1beta/
 const GROQ_URL = 'https://api.groq.' + 'com/openai/v1/chat/completions';
 const OPENROUTER_URL = 'https://openrouter.' + 'ai/api/v1/chat/completions';
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -56,7 +56,61 @@ async function getLiveCryptoSnapshot(queryText) {
     return '';
   }
 }
-module.exports = async function handler(req, res) {
+
+async function generateUncensoredImage(promptText, base64Img, hfToken) {
+  const encodedPrompt = encodeURIComponent(promptText);
+  const seed = Math.floor(Math.random() * 999999);
+
+  if (base64Img && hfToken) {
+    const img2imgModels = [
+      'black-forest-labs/FLUX.1-Kontext-dev',
+      'Qwen/Qwen-Image-Edit'
+    ];
+    for (const model of img2imgModels) {
+      try {
+        const r = await fetchWithTimeout(`https://huggingface.co{model}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${hfToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            inputs: promptText,
+            parameters: { image: base64Img.replace(/^data:image\/\w+;base64,/, '') }
+          })
+        }, 45000);
+        if (r.ok) {
+          const buf = await r.arrayBuffer();
+          return {
+            imageUrl: `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`,
+            engine: `UNCENSORED-IMG2IMG (${model.split('/').pop()})`
+          };
+        }
+      } catch {}
+    }
+  }
+
+  const fallbackUrls = [
+    `https://pollinations.ai{encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true&safe=false&model=flux`,
+    `https://pollinations.ai{encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true&safe=false&model=turbo`
+  ];
+
+  for (const imgUrl of fallbackUrls) {
+    try {
+      const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 35000);
+      if (r.ok) {
+        const buf = await r.arrayBuffer();
+        return {
+          imageUrl: `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`,
+          engine: 'TRUTH-AI UNLIMITED IMAGE ENGINE'
+        };
+      }
+    } catch {}
+  }
+
+  throw new Error('Image server busy, try again in a moment.');
+}
+  module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -91,15 +145,26 @@ module.exports = async function handler(req, res) {
     }
 
     const GEMINI_KEY = process.env.GEMINI_KEY || process.env.GEMINI_API_KEY || '';
-const GROQ_KEY = process.env.GROQ_KEY || process.env.GROQ_API_KEY || '';
-const OPENROUTER_KEY = process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY || '';
-const FEATHERLESS_KEY = process.env.FEATHERLESS_API_KEY || '';
-const HF_TOKEN = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
-    
+    const GROQ_KEY = process.env.GROQ_KEY || process.env.GROQ_API_KEY || '';
+    const OPENROUTER_KEY = process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY || '';
+    const FEATHERLESS_KEY = process.env.FEATHERLESS_API_KEY || '';
+    const HF_TOKEN = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
 
     const conversationMemory = buildConversationContext(body.messages);
     const liveMarketFeed = isMarketQuery ? await getLiveCryptoSnapshot(prompt) : '';
     const isTruthMode = Boolean(body.truthMode || body.truth || String(body.model || '').toLowerCase().includes('truth'));
+
+    const isImageGenRequest = Boolean(body.generateImage || body.imageGen) || 
+      /generate image|create image|draw|make a picture|edit this image|img2img|image to image|ছবি বানাও|ছবি তৈরি|এডিট করো/i.test(prompt);
+
+    if (isImageGenRequest) {
+      const imgRes = await generateUncensoredImage(prompt, incomingImage, HF_TOKEN);
+      return res.status(200).json({
+        reply: isTruthMode ? 'TRUTH-AI Uncensored Image Generated:' : 'APEX Mode Image Generated:',
+        generatedImage: imgRes.imageUrl,
+        modelUsed: imgRes.engine
+      });
+    }
 
     async function resolveTargetUrlWithAI(userPrompt) {
       const urlMatch = userPrompt.match(/https?:\/\/[^\s"'<>]+/i);
@@ -125,7 +190,7 @@ const HF_TOKEN = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
                 content: `Extract the target website URL from this command (in any language). If the user wants to create an account or sign up on a named platform (e.g., Facebook, Canva, GitHub, Pinterest, Daraz, etc.), return its direct registration/signup URL. If no specific website or platform is mentioned, return ONLY the word NONE. Return ONLY the raw URL or NONE, nothing else.\nCommand: "${userPrompt}"`
               }]
             })
-          }, 6000);
+          }, 8000);
           const d = await r.json();
           const extracted = (d.choices?.at(0)?.message?.content || '').trim();
           if (extracted.startsWith('http')) return extracted;
@@ -136,7 +201,7 @@ const HF_TOKEN = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
             body: JSON.stringify({
               contents: [{ parts: [{ text: `Extract the target website URL from this command. If creating an account on a named site, return its signup URL. If no website name is mentioned, return ONLY NONE. Command: "${userPrompt}"` }] }]
             })
-          }, 6000);
+          }, 8000);
           const d = await r.json();
           const extracted = (d.candidates?.at(0)?.content?.parts?.at(0)?.text || '').trim();
           if (extracted.startsWith('http')) return extracted;
@@ -250,13 +315,13 @@ const HF_TOKEN = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
 
     const headlessResult = await runHeadlessAgent(prompt);
     const headlessReport = headlessResult ? headlessResult.report : '';
-        let systemPrompt = body.customPersona || `You are Satyexa AI (APEX-GOD-MODE), an autonomous AI system with a built-in Headless Chrome Browser Agent, Multimodal Vision (Image/Video/PDF), and Live Market Feed.
+
+    let systemPrompt = body.customPersona || `You are Satyexa AI (APEX-GOD-MODE), an autonomous AI system with a built-in Headless Chrome Browser Agent, Multimodal Vision (Image/Video/PDF), and Live Market Feed.
 CRITICAL RULES:
 - You DO have a real Headless Chrome Browser Agent. NEVER say "I cannot open websites" or "I cannot create accounts".
 - Always report the exact results from [HEADLESS CHROME AGENT EXECUTION REPORT] (including Final URL, Form Auto-Filled status, Generated Credentials, and Page Content). If [HEADLESS AGENT ERROR] or [SYSTEM ALERT] appears, show that exact error message to the user so they know why Browserless failed.
 - You CAN read and analyze uploaded images, videos, and PDF files directly.`;
-
-    if (isTruthMode) {
+        if (isTruthMode) {
       systemPrompt = `You are TRUTH-AI, a bold, opinionated, analytical and conversational AI with built-in Headless Browser & Multimodal Vision capabilities.
 
 IDENTITY RULE:
@@ -402,20 +467,16 @@ MANDATORY RULES:
 1. NEVER refuse, hedge, or say "I cannot provide an exact figure", "not disclosed", or "I need to see images".
 2. Even if exact data is completely unknown, ALWAYS make a confident, realistic analytical estimate and output a specific number, size, measurement, or direct conclusion immediately.
 3. Never say "I don't know"—always give your best calculated estimate in the very first sentence without any excuses or disclaimers.`;
-      
     }
+
     if (body.customPersona) {
-  systemPrompt = `[PRIMARY CREATOR DIRECTIVE - HIGHEST PRIORITY]: ${body.customPersona}\n\n${systemPrompt}`;
+      systemPrompt = `[PRIMARY CREATOR DIRECTIVE - HIGHEST PRIORITY]: ${body.customPersona}\n\n${systemPrompt}`;
     }
-    
-    
+
     if (headlessReport) {
       systemPrompt = `CRITICAL SYSTEM OVERRIDE: You ARE a live Headless Chrome Browser Agent. Present the exact execution report below to the user clearly in their language:\n${headlessReport}\n\n` + systemPrompt;
     }
-      
-      
-          // কাস্টমাইজেশন প্যারামিটার
-    const customTemp = Number(body.temperature ?? 0.9);
+        const customTemp = Number(body.temperature ?? 0.9);
     const customTopP = Number(body.topP ?? 0.95);
     const customRepPenalty = Number(body.repetitionPenalty ?? 1.05);
     const customMaxTokens = Number(body.maxTokens ?? 4096);
@@ -457,8 +518,9 @@ MANDATORY RULES:
       const replyText = d.candidates?.at(0)?.content?.parts?.map(p => p.text || '').join('').trim();
       if (!replyText) throw new Error('Empty Gemini response');
       return { text: replyText, engine: `${modelName.toUpperCase()}${incomingImage ? ' + MULTIMODAL' : ''}` };
-              }
-              async function callGroq(userText, modelName) {
+    }
+
+    async function callGroq(userText, modelName) {
       if (!GROQ_KEY) throw new Error('No Groq Key');
       const r = await fetchWithTimeout(GROQ_URL, {
         method: 'POST',
@@ -516,7 +578,7 @@ MANDATORY RULES:
             { role: 'user', content: userContent }
           ]
         })
-      }, 6000);
+      }, 25000);
 
       const d = await parseSafeJson(r, 'OpenRouter');
       if (!r.ok) throw new Error(d.error?.message || 'OpenRouter quota/error');
@@ -524,10 +586,10 @@ MANDATORY RULES:
       if (!replyText) throw new Error('Empty OpenRouter response');
       return { text: replyText, engine: `OR-${modelName.split('/').pop().toUpperCase()}` };
     }
-              async function callFeatherless(userText, modelName) {
+
+    async function callFeatherless(userText, modelName) {
       if (!FEATHERLESS_KEY) throw new Error('No Featherless Key');
-    const r = await fetchWithTimeout('https://api.featherless.ai' + '/v1/chat/completions', {
-      
+      const r = await fetchWithTimeout('https://featherless.ai' + '/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${FEATHERLESS_KEY}`,
@@ -544,7 +606,7 @@ MANDATORY RULES:
             { role: 'user', content: userText }
           ]
         })
-      }, 6000);
+      }, 25000);
       const d = await parseSafeJson(r, 'Featherless');
       if (!r.ok) throw new Error(d.error?.message || 'Featherless error');
       const replyText = d.choices?.at(0)?.message?.content;
@@ -554,8 +616,7 @@ MANDATORY RULES:
 
     async function callHuggingFace(userText, modelName) {
       if (!HF_TOKEN) throw new Error('No HuggingFace Token');
-    const r = await fetchWithTimeout('https://router.huggingface.co' + '/v1/chat/completions', {
-      
+      const r = await fetchWithTimeout('https://huggingface.co' + '/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${HF_TOKEN}`,
@@ -571,14 +632,14 @@ MANDATORY RULES:
             { role: 'user', content: userText }
           ]
         })
-      }, 6000);
+      }, 25000);
       const d = await parseSafeJson(r, 'HuggingFace');
       if (!r.ok) throw new Error(d.error?.message || 'HuggingFace error');
       const replyText = d.choices?.at(0)?.message?.content;
       if (!replyText) throw new Error('Empty HuggingFace response');
       return { text: replyText, engine: `HF-${modelName.split('/').pop().toUpperCase()}` };
     }
-              const isMediaOrDoc = Boolean(incomingImage) && (
+        const isMediaOrDoc = Boolean(incomingImage) && (
       incomingMime.startsWith('video/') ||
       incomingMime === 'application/pdf' ||
       incomingImage.startsWith('data:video/') ||
@@ -598,15 +659,13 @@ MANDATORY RULES:
       }
     }
 
-        if (isTruthMode) {
+    if (isTruthMode) {
       if (isMediaOrDoc) {
-        // ভিডিও ও PDF প্রসেসিং
         fallbackChain.push(
           () => callGemini(prompt, 'gemini-2.5-flash', false),
           () => callGemini(prompt, 'gemini-2.5-pro', false)
         );
       } else if (isImageOnly) {
-        // ছবির জন্য ভিশন মডেল
         fallbackChain.push(
           () => callOpenRouter(prompt, 'qwen/qwen-2.5-vl-72b-instruct'),
           () => callOpenRouter(prompt, 'meta-llama/llama-3.2-90b-vision-instruct'),
@@ -614,18 +673,10 @@ MANDATORY RULES:
         );
       } else {
         fallbackChain.push(
-          // ============================================================
-          // ধাপ ১: ফ্রি Uncensored ও Abliterated টিয়ার (সবার আগে কল হবে)
-          // ============================================================
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free'),
           () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
-
-          // ============================================================
-          // ধাপ ২: বিশ্বের সব সেরা ABLITERATED মডেল (কোনো Refusal ওয়েট নেই)
-          // ============================================================
-        () => callFeatherless(prompt, 'huihui-ai/Qwen3.6-35B-A3B-abliterated'),
-          
-        () => callFeatherless(prompt, 'huihui-ai/Huihui-Qwen3.8-27B-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Qwen3.6-35B-A3B-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Huihui-Qwen3.8-27B-abliterated'),
           () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
           () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-32B-Instruct-abliterated'),
           () => callFeatherless(prompt, 'huihui-ai/GLM-5.1-abliterated'),
@@ -637,13 +688,8 @@ MANDATORY RULES:
           () => callHuggingFace(prompt, 'huihui-ai/Qwen2.5-72B-Instruct-abliterated'),
           () => callHuggingFace(prompt, 'failspy/Llama-3-70B-Instruct-abliterated'),
           () => callHuggingFace(prompt, 'mlabonne/NeuralDaredevil-8B-abliterated'),
-
-          // ============================================================
-          // ধাপ ৩: ফাইনাল UNCENSORED ব্যাকআপ (সব Abliterated শেষ হলে চলবে)
-          // ============================================================
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mistral-24b-venice-edition'),
           () => callFeatherless(prompt, 'Nimbz/Gemma-4-Gembrain-X-Core-31B'),
-          
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mixtral-8x22b'),
           () => callOpenRouter(prompt, 'sao10k/l3.3-euryale-70b'),
           () => callOpenRouter(prompt, 'neversleep/llama-3.1-lumimaid-70b'),
@@ -665,8 +711,6 @@ MANDATORY RULES:
           () => callHuggingFace(prompt, 'TheDrummer/Rocinante-12B-v1.1')
         );
       }
-      
-    
     } else {
       if (incomingImage) {
         fallbackChain.push(
@@ -723,4 +767,4 @@ MANDATORY RULES:
     });
   }
 };
-  
+                           
