@@ -1827,44 +1827,31 @@ setInterval(function() {
   };
 })();
 </script>
-  
-
-<script>
+  <script>
 (function() {
   window.satyexaTruthMode = false;
   window.stxMultiMedia = [];
 
   function injectTruthModeUI() {
-    const engineSelect = document.getElementById('engineSelect');
     const webBtn = document.getElementById('webBtn');
-
-    if (engineSelect && !Array.from(engineSelect.options).some(o => o.value === 'truth-ai')) {
-      const opt = document.createElement('option');
-      opt.value = 'truth-ai';
-      opt.text = '🔥 TRUTH-AI (Uncensored Mode)';
-      engineSelect.insertBefore(opt, engineSelect.firstChild);
-    }
-
     if (webBtn && webBtn.parentNode && !document.getElementById('truthCharToggleBtn')) {
       const charBtn = document.createElement('button');
       charBtn.id = 'truthCharToggleBtn';
       charBtn.type = 'button';
       charBtn.style.cssText = 'background:#1e293b; color:#38bdf8; border:1px solid #334155; padding:6px 9px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;';
-      charBtn.innerText = window.satyexaTruthMode ? '🔥 Mode: TRUTH-AI' : '⚡ Mode: APEX';
+      charBtn.innerText = '⚡ Mode: APEX';
       charBtn.onclick = function() {
         window.satyexaTruthMode = !window.satyexaTruthMode;
         charBtn.innerText = window.satyexaTruthMode ? '🔥 Mode: TRUTH-AI' : '⚡ Mode: APEX';
         charBtn.style.background = window.satyexaTruthMode ? '#7f1d1d' : '#1e293b';
         charBtn.style.color = window.satyexaTruthMode ? '#fca5a5' : '#38bdf8';
         charBtn.style.borderColor = window.satyexaTruthMode ? '#ef4444' : '#334155';
-      
       };
       webBtn.parentNode.insertBefore(charBtn, webBtn);
     }
   }
   injectTruthModeUI();
   setInterval(injectTruthModeUI, 800);
-  
     const galleryInp = document.getElementById('galleryUpload');
   const fileInp = document.getElementById('imageUpload');
   if (galleryInp) {
@@ -1912,25 +1899,45 @@ setInterval(function() {
       reader.readAsDataURL(file);
     });
   };
-    const baseFetch = window.fetch;
+      const baseFetch = window.fetch;
   window.fetch = async function(url, options) {
+    let sentMedia = [];
     if (typeof url === 'string' && url.includes('/api/chat') && options && options.body) {
       try {
         const body = JSON.parse(options.body);
-        const engineSelect = document.getElementById('engineSelect');
-        if (window.satyexaTruthMode || (engineSelect && engineSelect.value === 'truth-ai')) {
+        if (window.satyexaTruthMode) {
           body.truthMode = true;
           body.model = 'truth-ai';
         }
         if (window.stxMultiMedia && window.stxMultiMedia.length > 0) {
-          const mediaCopy = [...window.stxMultiMedia];
-          body.imageBase64 = mediaCopy[0].data;
-          body.image = mediaCopy[0].data;
-          body.fileData = mediaCopy[0].data;
-          body.fileName = mediaCopy[0].name;
-          body.mimeType = mediaCopy[0].type;
-          body.attachments = mediaCopy;
+          sentMedia = [...window.stxMultiMedia];
+          body.imageBase64 = sentMedia[0].data;
+          body.image = sentMedia[0].data;
+          body.fileData = sentMedia[0].data;
+          body.fileName = sentMedia[0].name;
+          body.mimeType = sentMedia[0].type;
+          body.attachments = sentMedia;
           window.stxMultiMedia = [];
+          window.attachedImage = null;
+
+          setTimeout(() => {
+            const userMsgs = document.querySelectorAll('.user-msg, .msg-user, [class*="user"]');
+            const lastUser = userMsgs[userMsgs.length - 1];
+            if (lastUser && !lastUser.querySelector('.sent-media-box')) {
+              const wrap = document.createElement('div');
+              wrap.className = 'sent-media-box';
+              wrap.style.marginTop = '8px';
+              sentMedia.forEach(m => {
+                if (m.type.startsWith('image/')) {
+                  const im = document.createElement('img');
+                  im.src = m.data;
+                  im.style.cssText = 'max-width:220px; border-radius:10px; display:block; margin-top:4px;';
+                  wrap.appendChild(im);
+                }
+              });
+              lastUser.appendChild(wrap);
+            }
+          }, 150);
         }
         options.body = JSON.stringify(body);
       } catch (err) {}
@@ -1972,6 +1979,7 @@ setInterval(function() {
   };
 })();
 </script>
+  
   
 </body>
 </html>
