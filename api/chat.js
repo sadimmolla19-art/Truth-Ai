@@ -759,7 +759,7 @@ MANDATORY RULES:
           () => callHuggingFace(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
           () => callHuggingFace(prompt, 'cognitivecomputations/dolphin-2.9.3-mistral-nemo-12b'),
           () => callHuggingFace(prompt, 'anthracite-org/magnum-v4-12b'),
-          () => callHuggingFace(prompt, 'TheDrummer/Rocinante-12B-v1.1')
+          () => callHuggingFace(prompt, 'TheDrummer/Rocinante-12B-v1.1'),
               
         () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-70B'),
         () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
