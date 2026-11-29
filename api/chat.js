@@ -59,7 +59,7 @@ async function getLiveCryptoSnapshot(queryText) {
 }
 
 
-async function generateUncensoredImage(promptText, base64Img, hfToken, airforceKey, cfToken, cfAccountId) {
+
 
         async function generateUncensoredImage(promptText, base64Img, hfToken, airforceKey, cfToken, cfAccountId) {
   // ১. চ্যাটের শুরুতে থাকা 'create/make/draw' বাদ দিয়ে মূল বর্ণনা নেওয়া
@@ -69,7 +69,7 @@ async function generateUncensoredImage(promptText, base64Img, hfToken, airforceK
 
   // ২. চ্যাটের ধরন বুঝে অটো-মডেল সিলেকশন (Anime নাকি Realistic)
   const isAnime = /(anime|manga|cartoon|waifu|hentai|illustration|2d|3d|cgi|চবি|অ্যানিমে|কার্টুন)/i.test(cleanPrompt);
-  const hfBase = 'https://huggingface.co';
+    const hfBase = 'https://huggingface.co';
   const airforceUrl = 'https://api.airforce';
   let debugErrors = [];
 
@@ -138,7 +138,7 @@ async function generateUncensoredImage(promptText, base64Img, hfToken, airforceK
     ];
     for (const model of cfModels) {
       try {
-        const cfUrl = `https://cloudflare.com{cfAccountId}/ai/run/${model}`;
+                const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/${model}`;
         const r = await fetchWithTimeout(cfUrl, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + cfToken, 'Content-Type': 'application/json' },
