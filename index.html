@@ -1865,97 +1865,109 @@ setInterval(function() {
     }
     return response;
   };
-  </script>
  
   <script>
+    <script>
 (function() {
-  // ১. গ্যালারি থেকে একসাথে অনেকগুলো ছবি (Multiple) সিলেক্ট করার অপশন চালু
-  function enableMultiGallery() {
-    document.querySelectorAll('input[type="file"]').forEach(inp => {
-      inp.setAttribute('multiple', 'multiple');
+  // ১. সঠিক আইডি (engineSelect ও webBtn)-এর পাশে Truth Mode বাটন ও অপশন যুক্ত করা
+  function injectTruthModeUI() {
+    const engineSelect = document.getElementById('engineSelect');
+    const webBtn = document.getElementById('webBtn');
+
+    if (engineSelect && !Array.from(engineSelect.options).some(o => o.value === 'truth-ai')) {
+      const opt = document.createElement('option');
+      opt.value = 'truth-ai';
+      opt.text = '🔥 TRUTH-AI (Uncensored Mode)';
+      engineSelect.insertBefore(opt, engineSelect.firstChild);
+    }
+
+    if (webBtn && webBtn.parentNode && !document.getElementById('truthCharToggleBtn')) {
+      const charBtn = document.createElement('button');
+      charBtn.id = 'truthCharToggleBtn';
+      charBtn.type = 'button';
+      charBtn.style.cssText = 'background:#1e293b; color:#38bdf8; border:1px solid #334155; padding:6px 9px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;';
+      charBtn.innerText = window.satyexaTruthMode ? '🔥 Mode: TRUTH-AI' : '⚡ Mode: APEX';
+      charBtn.onclick = function() {
+        window.satyexaTruthMode = !window.satyexaTruthMode;
+        charBtn.innerText = window.satyexaTruthMode ? '🔥 Mode: TRUTH-AI' : '⚡ Mode: APEX';
+        charBtn.style.background = window.satyexaTruthMode ? '#7f1d1d' : '#1e293b';
+        charBtn.style.color = window.satyexaTruthMode ? '#fca5a5' : '#38bdf8';
+        charBtn.style.borderColor = window.satyexaTruthMode ? '#ef4444' : '#334155';
+        if (window.satyexaTruthMode && engineSelect) engineSelect.value = 'truth-ai';
+      };
+      webBtn.parentNode.insertBefore(charBtn, webBtn);
+    }
+  }
+  injectTruthModeUI();
+  setInterval(injectTruthModeUI, 800);
+
+  // ২. গ্যালারি থেকে একাধিক ছবি, ভিডিও ও PDF আপলোড সচল রাখা
+  window.stxMultiMedia = [];
+  window.handleImageUpload = function(e) {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    window.stxMultiMedia = [];
+
+    Array.from(files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = function() {
+        window.stxMultiMedia.push({
+          data: reader.result,
+          name: file.name,
+          type: file.type || 'application/octet-stream'
+        });
+        attachedImage = window.stxMultiMedia[0].data;
+
+        const previewBox = document.getElementById('previewBox');
+        const previewImg = document.getElementById('previewImg');
+        if (previewBox) {
+          previewBox.classList.remove('hidden');
+          const span = previewBox.querySelector('span');
+          if (window.stxMultiMedia[0].type.startsWith('image/') && previewImg) {
+            previewImg.src = window.stxMultiMedia[0].data;
+            previewImg.style.display = 'block';
+          } else if (previewImg) {
+            previewImg.style.display = 'none';
+          }
+          if (span) {
+            span.innerText = window.stxMultiMedia.length > 1
+              ? `🖼️ ${window.stxMultiMedia.length}টি ফাইল সিলেক্ট হয়েছে (Ready)`
+              : `📎 ${window.stxMultiMedia[0].name} (Ready)`;
+          }
+        }
+      };
+      reader.readAsDataURL(file);
     });
-  }
-  enableMultiGallery();
-  setInterval(enableMultiGallery, 1000);
+  };
 
-  // ২. Truth AI মোড বাটন সবসময় স্ক্রিনে রাখা
-  function ensureTruthButton() {
-    const modeSelect = document.getElementById('modelSelect');
-    if (modeSelect) {
-      // ড্রপডাউনে Truth AI না থাকলে যোগ করবে
-      if (!Array.from(modeSelect.options).some(o => o.value.includes('truth'))) {
-        const opt = document.createElement('option');
-        opt.value = 'truth-ai';
-        opt.text = '🔥 TRUTH-AI (Uncensored)';
-        modeSelect.appendChild(opt);
-      }
-      // পাশে কুইক টগল বাটন যোগ করবে
-      if (!document.getElementById('stx-truth-toggle')) {
-        const btn = document.createElement('button');
-        btn.id = 'stx-truth-toggle';
-        btn.type = 'button';
-        btn.style.cssText = 'margin-left:6px; padding:6px 10px; border-radius:8px; border:1px solid #ef4444; background:#1e1b4b; color:#fca5a5; font-weight:bold; font-size:12px; cursor:pointer;';
-        btn.innerText = window.satyexaTruthMode ? '🔥 TRUTH: ON' : '⚡ TRUTH: OFF';
-        btn.onclick = () => {
-          window.satyexaTruthMode = !window.satyexaTruthMode;
-          if (window.satyexaTruthMode) modeSelect.value = 'truth-ai';
-          btn.innerText = window.satyexaTruthMode ? '🔥 TRUTH: ON' : '⚡ TRUTH: OFF';
-          btn.style.background = window.satyexaTruthMode ? '#991b1b' : '#1e1b4b';
-        };
-        modeSelect.parentNode.insertBefore(btn, modeSelect.nextSibling);
-      }
-    }
-  }
-  setInterval(ensureTruthButton, 800);
-
-  // ৩. ফাইল আপলোড হলে তা ধরে রাখা যাতে এআই ছবি দেখতে পারে
-  document.addEventListener('change', function(e) {
-    if (e.target && e.target.type === 'file' && e.target.files && e.target.files.length > 0) {
-      window.stxSelectedFiles = [];
-      Array.from(e.target.files).forEach(file => {
-        const reader = new FileReader();
-        reader.onload = function() {
-          window.stxSelectedFiles.push({
-            data: reader.result,
-            name: file.name,
-            type: file.type || 'image/jpeg'
-          });
-          // প্রথম ছবিটি মেইন ভেরিয়েবলে রাখা
-          window.attachedImage = window.stxSelectedFiles[0].data;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-  }, true);
-
-  // ৪. সার্ভার (/api/chat)-এ ছবি ও Truth Mode ডেটা সঠিকভাবে পাঠানো
-  const realFetch = window.fetch;
-  window.fetch = async function(url, opts) {
-    if (typeof url === 'string' && url.includes('/api/chat') && opts && opts.body) {
+  // ৩. চ্যাট রিকোয়েস্টে Truth Mode এবং আপলোড করা সব ফাইল সঠিকভাবে পাঠানো
+  const baseFetch = window.fetch;
+  window.fetch = async function(url, options) {
+    if (typeof url === 'string' && url.includes('/api/chat') && options && options.body) {
       try {
-        const body = JSON.parse(opts.body);
-        const modeSelect = document.getElementById('modelSelect');
-        if (window.satyexaTruthMode || (modeSelect && modeSelect.value.includes('truth'))) {
+        const body = JSON.parse(options.body);
+        const engineSelect = document.getElementById('engineSelect');
+        if (window.satyexaTruthMode || (engineSelect && engineSelect.value === 'truth-ai')) {
           body.truthMode = true;
           body.model = 'truth-ai';
         }
-        // সিলেক্ট করা ছবি/ফাইল ব্যাকএন্ডে পাঠানো
-        if (window.stxSelectedFiles && window.stxSelectedFiles.length > 0) {
-          body.imageBase64 = window.stxSelectedFiles[0].data;
-          body.image = window.stxSelectedFiles[0].data;
-          body.fileData = window.stxSelectedFiles[0].data;
-          body.fileName = window.stxSelectedFiles[0].name;
-          body.mimeType = window.stxSelectedFiles[0].type;
-          body.attachments = window.stxSelectedFiles;
-          window.stxSelectedFiles = [];
+        if (window.stxMultiMedia && window.stxMultiMedia.length > 0) {
+          body.imageBase64 = window.stxMultiMedia[0].data;
+          body.image = window.stxMultiMedia[0].data;
+          body.fileData = window.stxMultiMedia[0].data;
+          body.fileName = window.stxMultiMedia[0].name;
+          body.mimeType = window.stxMultiMedia[0].type;
+          body.attachments = window.stxMultiMedia;
+          window.stxMultiMedia = [];
         }
-        opts.body = JSON.stringify(body);
+        options.body = JSON.stringify(body);
       } catch (err) {}
     }
-    return realFetch.apply(this, arguments);
+    return baseFetch.apply(this, arguments);
   };
 })();
-  </script>
+</script>
   
+(
 </body>
 </html>
