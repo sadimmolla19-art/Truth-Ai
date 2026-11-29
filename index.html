@@ -1828,6 +1828,44 @@ setInterval(function() {
 })();
 </script>
   
+  <script>
+  // চ্যাটে ছবি ও ডাউনলোড বাটন স্বয়ংক্রিয়ভাবে যুক্ত করার স্ক্রিপ্ট
+  const origFetch = window.fetch;
+  window.fetch = async function(...args) {
+    const response = await origFetch.apply(this, args);
+    if (args[0] && String(args[0]).includes('/api/chat')) {
+      const clone = response.clone();
+      clone.json().then(data => {
+        if (data && data.generatedImage) {
+          setTimeout(() => {
+            const msgs = document.querySelectorAll('.message, .chat-message, .ai-msg, div');
+            const lastBox = Array.from(msgs).reverse().find(el => el.innerText && el.innerText.includes('Image Generated'));
+            if (lastBox && !lastBox.querySelector('.truth-img-box')) {
+              const box = document.createElement('div');
+              box.className = 'truth-img-box';
+              box.style.marginTop = '12px';
+
+              const img = document.createElement('img');
+              img.src = data.generatedImage;
+              img.style.cssText = 'max-width:100%; border-radius:12px; display:block; margin-bottom:8px;';
+
+              const btn = document.createElement('a');
+              btn.href = data.generatedImage;
+              btn.download = `TRUTH-AI-${Date.now()}.jpg`;
+              btn.innerText = '⬇️ Download Image';
+              btn.style.cssText = 'display:inline-block; padding:8px 16px; background:#2563eb; color:#fff; border-radius:8px; text-decoration:none; font-weight:bold; font-size:14px;';
+
+              box.appendChild(img);
+              box.appendChild(btn);
+              lastBox.appendChild(box);
+            }
+          }, 300);
+        }
+      }).catch(() => {});
+    }
+    return response;
+  };
+  </script>
   
   
 </body>
