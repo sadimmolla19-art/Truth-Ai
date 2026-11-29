@@ -1305,7 +1305,8 @@ setInterval(function() {
   if (fileInp) fileInp.setAttribute('accept', 'image/*,video/*,.pdf,.txt,.py,.js,.html,.doc,.docx');
 
   window.handleImageUpload = function(e) {
-    const file = e.target.files && e.target.files;
+      const file = e.target.files && e.target.files[0];
+    
     if (!file) return;
     if (file.size > 4.2 * 1024 * 1024) {
       alert('⚠️ ফাইল সাইজ ৪ MB-এর বেশি! দয়া করে ছোট ফাইল দিন।');
@@ -1631,7 +1632,7 @@ setInterval(function() {
   };
 
   window._handleOffMedia = function(inp) {
-    var f = inp.files && inp.files;
+  var f = inp.files && inp.files[0];
     if (!f) return;
     var r = new FileReader();
     r.onload = function() {
