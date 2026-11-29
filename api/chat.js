@@ -56,9 +56,12 @@ async function getLiveCryptoSnapshot(queryText) {
     return '';
   }
 }
-async function generateUncensoredImage(promptText, base64Img, hfToken) {
+
+    async function generateUncensoredImage(promptText, base64Img, hfToken) {
   const encodedPrompt = encodeURIComponent(promptText);
   const seed = Math.floor(Math.random() * 999999);
+  const hfBase = 'https://huggingface.co';
+  const pollBase = 'https://pollinations.ai';
 
   if (base64Img && hfToken) {
     const img2imgModels = [
@@ -70,10 +73,10 @@ async function generateUncensoredImage(promptText, base64Img, hfToken) {
     ];
     for (const model of img2imgModels) {
       try {
-        const r = await fetchWithTimeout(`https://huggingface.co{model}`, {
+        const r = await fetchWithTimeout(hfBase + model, {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${hfToken}`,
+            'Authorization': 'Bearer ' + hfToken,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
@@ -84,30 +87,13 @@ async function generateUncensoredImage(promptText, base64Img, hfToken) {
         if (r.ok) {
           const buf = await r.arrayBuffer();
           return {
-            imageUrl: `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`,
-            engine: `IMG2IMG (${model.split('/').pop()})`
+            imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
+            engine: 'IMG2IMG (' + model.split('/').pop() + ')'
           };
         }
       } catch {}
     }
   }
-    const fallbackEngines = ['flux', 'flux-realism', 'flux-anime', 'flux-3d', 'any-dark', 'turbo'];
-  for (const eng of fallbackEngines) {
-    try {
-      const imgUrl = `https://pollinations.ai{encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true&safe=false&model=${eng}`;
-      const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 35000);
-      if (r.ok) {
-        const buf = await r.arrayBuffer();
-        return {
-          imageUrl: `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`,
-          engine: `FREE-IMAGE (${eng.toUpperCase()})`
-        };
-      }
-    } catch {}
-  }
-
-  throw new Error('Image server busy, please retry.');
-}
 
   if (hfToken) {
     const hfImageModels = [
@@ -136,10 +122,10 @@ async function generateUncensoredImage(promptText, base64Img, hfToken) {
     ];
     for (const model of hfImageModels) {
       try {
-        const r = await fetchWithTimeout(`https://huggingface.co{model}`, {
+        const r = await fetchWithTimeout(hfBase + model, {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${hfToken}`,
+            'Authorization': 'Bearer ' + hfToken,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({ inputs: promptText })
@@ -147,13 +133,32 @@ async function generateUncensoredImage(promptText, base64Img, hfToken) {
         if (r.ok) {
           const buf = await r.arrayBuffer();
           return {
-            imageUrl: `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`,
-            engine: `HF-IMAGE (${model.split('/').pop()})`
+            imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
+            engine: 'HF-IMAGE (' + model.split('/').pop() + ')'
           };
         }
       } catch {}
     }
   }
+
+  const fallbackEngines = ['flux', 'flux-realism', 'flux-anime', 'flux-3d', 'any-dark', 'turbo'];
+  for (const eng of fallbackEngines) {
+    try {
+      const imgUrl = pollBase + encodedPrompt + '?width=1024&height=1024&seed=' + seed + '&nologo=true&safe=false&model=' + eng;
+      const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 35000);
+      if (r.ok) {
+        const buf = await r.arrayBuffer();
+        return {
+          imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
+          engine: 'FREE-IMAGE (' + eng.toUpperCase() + ')'
+        };
+      }
+    } catch {}
+  }
+
+  throw new Error('Image server busy, please retry.');
+    }
+
   
   module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
