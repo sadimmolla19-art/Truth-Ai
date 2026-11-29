@@ -60,185 +60,154 @@ async function getLiveCryptoSnapshot(queryText) {
 
 
 async function generateUncensoredImage(promptText, base64Img, hfToken, airforceKey, cfToken, cfAccountId) {
-  const encodedPrompt = encodeURIComponent(promptText);
-  const seed = Math.floor(Math.random() * 999999);
-    const hfBase = 'https://huggingface.co';
-  const pollBase = 'https://pollinations.ai';
-  const airforceUrl = 'https://api.airforce';
 
-  // ১. IMG2IMG (ছবি এডিট করার জন্য)
+        async function generateUncensoredImage(promptText, base64Img, hfToken, airforceKey, cfToken, cfAccountId) {
+  // ১. চ্যাটের শুরুতে থাকা 'create/make/draw' বাদ দিয়ে মূল বর্ণনা নেওয়া
+  const cleanPrompt = promptText
+    .replace(/^(create|generate|make|draw|design|show|give|produce|render)\s+(a|an|the|me)?\s*/i, '')
+    .trim() || promptText;
+
+  // ২. চ্যাটের ধরন বুঝে অটো-মডেল সিলেকশন (Anime নাকি Realistic)
+  const isAnime = /(anime|manga|cartoon|waifu|hentai|illustration|2d|3d|cgi|চবি|অ্যানিমে|কার্টুন)/i.test(cleanPrompt);
+  const hfBase = 'https://huggingface.co';
+  const airforceUrl = 'https://api.airforce';
+  let debugErrors = [];
+
+  // ৩. ছবি এডিট করার মোড (IMG2IMG)
   if (base64Img && hfToken) {
-    const img2imgModels = [
-      'black-forest-labs/FLUX.1-Kontext-dev',
-      'Qwen/Qwen-Image-Edit',
-      'stabilityai/stable-diffusion-xl-refiner-1.0',
-      'timbrooks/instruct-pix2pix'
-    ];
+    const img2imgModels = ['black-forest-labs/FLUX.1-Kontext-dev', 'Qwen/Qwen-Image-Edit', 'timbrooks/instruct-pix2pix'];
     for (const model of img2imgModels) {
       try {
         const r = await fetchWithTimeout(hfBase + model, {
           method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + hfToken,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            inputs: promptText,
-            parameters: { image: base64Img.replace(/^data:image\/\w+;base64,/, '') }
-          })
+          headers: { 'Authorization': 'Bearer ' + hfToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inputs: cleanPrompt, parameters: { image: base64Img.replace(/^data:image\/\w+;base64,/, '') } })
         }, 18000);
-        const cType = r.headers.get('content-type') || '';
-        if (r.ok && cType.startsWith('image/')) {
+        if (r.ok) {
           const buf = await r.arrayBuffer();
-          return {
-            imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
-            engine: 'IMG2IMG (' + model.split('/').pop() + ')'
-          };
+          if (buf.byteLength > 2000) {
+            return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'IMG2IMG (' + model.split('/').pop() + ')' };
+          }
         }
       } catch {}
     }
   }
-
-  // ২. প্রাইমারি লেয়ার: Airforce ফিল্টারলেস মডেলসমূহ (নতুন ৭টি)
+          
+        // ৪. প্রাইমারি লেয়ার: Api.Airforce (জিরো সেন্সরশিপ, অটো স্টাইল রাউটিং)
   if (airforceKey) {
-    const airforceModels = ['flux', 'flux-realism', 'flux-3d', 'flux-anime', 'anydark', 'z-image-turbo', 'sd3-turbo'];
+    const airforceModels = isAnime
+      ? ['flux-anime', 'flux-3d', 'anydark', 'flux', 'z-image-turbo', 'sd3-turbo']
+      : ['flux-realism', 'flux', 'anydark', 'z-image-turbo', 'sd3-turbo', 'flux-3d', 'flux-anime'];
+
     for (const model of airforceModels) {
       try {
         const r = await fetchWithTimeout(airforceUrl, {
           method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + airforceKey,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ model: model, prompt: promptText, size: '1024x1024' })
-        }, 15000);
+          headers: { 'Authorization': 'Bearer ' + airforceKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: model, prompt: cleanPrompt, size: '1024x1024' })
+        }, 12000);
         if (r.ok) {
           const data = await r.json().catch(() => null);
-                    const imgUrl = data?.data?.[0]?.url || data?.url;
+          const imgUrl = data?.data?.[0]?.url || data?.url;
           const b64 = data?.data?.[0]?.b64_json;
-          if (b64) {
-            return { imageUrl: 'data:image/jpeg;base64,' + b64, engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
-          } else if (imgUrl) {
-            const imgRes = await fetchWithTimeout(imgUrl, { method: 'GET' }, 12000);
+          if (b64) return { imageUrl: 'data:image/jpeg;base64,' + b64, engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
+          if (imgUrl) {
+            const imgRes = await fetchWithTimeout(imgUrl, { method: 'GET' }, 10000);
             if (imgRes.ok) {
               const buf = await imgRes.arrayBuffer();
-              return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
+              if (buf.byteLength > 2000) return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
             }
           }
+        } else {
+          debugErrors.push(`AF-${model}:${r.status}`);
+          if (r.status === 401 || r.status === 403 || r.status === 429) break;
         }
-      } catch {}
+      } catch (e) {
+        debugErrors.push(`AF-${model}:${e.message}`);
+        break;
+      }
     }
-          }
-    // ৩. সেকেন্ডারি লেয়ার: Cloudflare Workers AI (নতুন ৪টি সুপার-ফাস্ট মডেল)
+  }
+
+  // ৫. সেকেন্ডারি লেয়ার: Cloudflare Workers AI (ওপেন-ওয়েট সুপার ফাস্ট)
   if (cfToken && cfAccountId) {
     const cfModels = [
       '@cf/black-forest-labs/flux-1-schnell',
-      '@cf/black-forest-labs/flux-2-klein-9b',
       '@cf/bytedance/stable-diffusion-xl-lightning',
       '@cf/lykon/dreamshaper-8-lcm'
     ];
     for (const model of cfModels) {
       try {
-              const cfUrl = `https://cloudflare.com{cfAccountId}/ai/run/${model}`;
-    
+        const cfUrl = `https://cloudflare.com{cfAccountId}/ai/run/${model}`;
         const r = await fetchWithTimeout(cfUrl, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + cfToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: promptText })
-        }, 15000);
+          body: JSON.stringify({ prompt: cleanPrompt })
+        }, 12000);
         if (r.ok) {
           const cType = r.headers.get('content-type') || '';
           if (cType.includes('application/json')) {
             const json = await r.json();
-            if (json?.result?.image) {
-              return { imageUrl: 'data:image/jpeg;base64,' + json.result.image, engine: 'CF-AI (' + model.split('/').pop() + ')' };
-            }
-          } else if (cType.startsWith('image/')) {
+            if (json?.result?.image) return { imageUrl: 'data:image/jpeg;base64,' + json.result.image, engine: 'CF-AI (' + model.split('/').pop() + ')' };
+          } else {
             const buf = await r.arrayBuffer();
-            return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'CF-AI (' + model.split('/').pop() + ')' };
+            if (buf.byteLength > 2000) return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'CF-AI (' + model.split('/').pop() + ')' };
           }
+        } else {
+          debugErrors.push(`CF:${r.status}`);
+          if (r.status === 401 || r.status === 403) break;
         }
-      } catch {}
+      } catch (e) {
+        debugErrors.push(`CF:${e.message}`);
+        break;
+      }
     }
-  }
-
-  // ৪. টার্শিয়ারি লেয়ার: নতুন আনসেন্সরড HF মডেল + আপনার আগের ২২টি মডেল
+    }
+            // ৬. টার্শিয়ারি লেয়ার: Hugging Face-এর শুধু ওপেন-ওয়েট ও ফিল্টারলেস মডেলসমূহ
   if (hfToken) {
-    const allHfModels = [
-      'chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized',
-      'RunDiffusion/Juggernaut-XL-v9',
-      'Linaqruf/animagine-xl-3.1',
-      'cagliostrolab/animagine-xl-4.0',
-      'Lykon/dreamshaper-xl-v2-turbo',
-      'black-forest-labs/FLUX.1-dev',
-      'black-forest-labs/FLUX.1-schnell',
-      'stabilityai/stable-diffusion-xl-base-1.0',
-      'stabilityai/stable-diffusion-3.5-large',
-      'stabilityai/stable-diffusion-3.5-large-turbo',
-      'stabilityai/stable-diffusion-3-medium-diffusers',
-      'runwayml/stable-diffusion-v1-5',
-      'prompthero/openjourney-v4',
-      'prompthero/openjourney',
-      'SG161222/Realistic_Vision_V5.1_noVAE',
-      'SG161222/RealVisXL_V4.0',
-      'Lykon/DreamShaper',
-      'Lykon/dreamshaper-xl-1-0',
-      'Linaqruf/anything-v3.0',
-      'gsdf/Counterfeit-V2.5',
-      'stablediffusionapi/deliberate-v2',
-      'stablediffusionapi/juggernaut-xl-v9',
-      'PlaygroundAI/playground-v2.5-1024px-aesthetic',
-      'Kwai-Kolors/Kolors',
-      'THUDM/CogView3-Plus-3B',
-      'ByteDance/SDXL-Lightning'
-    ];
-    
-      for (const model of allHfModels) {
+    const hfModels = isAnime
+      ? [
+          'cagliostrolab/animagine-xl-4.0',
+          'Linaqruf/animagine-xl-3.1',
+          'Lykon/dreamshaper-xl-v2-turbo',
+          'black-forest-labs/FLUX.1-schnell',
+          'black-forest-labs/FLUX.1-dev',
+          'ByteDance/SDXL-Lightning'
+        ]
+      : [
+          'black-forest-labs/FLUX.1-dev',
+          'black-forest-labs/FLUX.1-schnell',
+          'RunDiffusion/Juggernaut-XL-v9',
+          'SG161222/RealVisXL_V4.0',
+          'stabilityai/stable-diffusion-3.5-large-turbo',
+          'stabilityai/stable-diffusion-xl-base-1.0',
+          'PlaygroundAI/playground-v2.5-1024px-aesthetic',
+          'ByteDance/SDXL-Lightning'
+        ];
+
+    for (const model of hfModels) {
       try {
         const r = await fetchWithTimeout(hfBase + model, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + hfToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inputs: promptText })
+          body: JSON.stringify({ inputs: cleanPrompt })
         }, 12000);
-        const cType = r.headers.get('content-type') || '';
-        if (r.ok && cType.startsWith('image/')) {
+        if (r.ok) {
           const buf = await r.arrayBuffer();
-          return {
-            imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
-            engine: 'HF-IMAGE (' + model.split('/').pop() + ')'
-          };
+          if (buf.byteLength > 2000) return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'HF-IMAGE (' + model.split('/').pop() + ')' };
+        } else {
+          debugErrors.push(`HF-${model.split('/').pop()}:${r.status}`);
+          if (r.status === 401 || r.status === 403) break;
         }
-      } catch {}
-    }
-  }
-
-    // ৫. আল্টিমেট ফ্রি ব্যাকআপ: Pollinations.ai (সরাসরি ফাস্ট রিকোয়েস্ট)
-  let debugErrors = [];
-  const fallbackEngines = ['flux', 'turbo'];
-  for (const eng of fallbackEngines) {
-    try {
-      const cleanPrompt = promptText.replace(/^(create|generate|make|draw)\s+(a|an|the)?\s*/i, '').trim() || promptText;
-      const imgUrl = `https://pollinations.ai{encodeURIComponent(cleanPrompt)}?width=768&height=768&seed=${seed}&nologo=true&safe=false&model=${eng}`;
-      const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 20000);
-      if (r.ok) {
-        const buf = await r.arrayBuffer();
-        if (buf.byteLength > 2000) {
-          return {
-            imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
-            engine: 'FREE-IMAGE (' + eng.toUpperCase() + ')'
-          };
-        }
-      } else {
-        debugErrors.push(`Poll-${eng}:${r.status}`);
+      } catch (e) {
+        debugErrors.push(`HF:${e.message}`);
       }
-    } catch (e) {
-      debugErrors.push(`Poll-${eng}:${e.message}`);
     }
   }
 
-  throw new Error('Server busy (' + (debugErrors.join(', ') || 'All providers failed - check Vercel Env Keys') + ')');
-}
-
+  throw new Error('Image Error -> ' + (debugErrors.slice(0, 4).join(' | ') || 'Check API Keys in Vercel'));
+        }
+  
   module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
