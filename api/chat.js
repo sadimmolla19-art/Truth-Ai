@@ -69,7 +69,8 @@ async function getLiveCryptoSnapshot(queryText) {
 
   // ২. চ্যাটের ধরন বুঝে অটো-মডেল সিলেকশন (Anime নাকি Realistic)
   const isAnime = /(anime|manga|cartoon|waifu|hentai|illustration|2d|3d|cgi|চবি|অ্যানিমে|কার্টুন)/i.test(cleanPrompt);
-    const hfBase = 'https://huggingface.co';
+  const hfBase = 'https://huggingface.co';
+          
   const airforceUrl = 'https://api.airforce';
   let debugErrors = [];
 
