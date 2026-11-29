@@ -58,19 +58,21 @@ async function getLiveCryptoSnapshot(queryText) {
   }
 }
 
-    async function generateUncensoredImage(promptText, base64Img, hfToken) {
+
+async function generateUncensoredImage(promptText, base64Img, hfToken, airforceKey, cfToken, cfAccountId) {
   const encodedPrompt = encodeURIComponent(promptText);
   const seed = Math.floor(Math.random() * 999999);
-    const hfBase = 'https://api-inference.huggingface.' + 'co/models/';
-  const pollBase = 'https://image.pollinations.' + 'ai/prompt/';
-      
+  const hfBase = 'https://huggingface.co';
+  const pollBase = 'https://pollinations.ai';
+  const airforceUrl = 'https://api.airforce';
+
+  // ১. IMG2IMG (ছবি এডিট করার জন্য)
   if (base64Img && hfToken) {
     const img2imgModels = [
       'black-forest-labs/FLUX.1-Kontext-dev',
       'Qwen/Qwen-Image-Edit',
       'stabilityai/stable-diffusion-xl-refiner-1.0',
-      'timbrooks/instruct-pix2pix',
-      'lllyasviel/sd-controlnet-canny'
+      'timbrooks/instruct-pix2pix'
     ];
     for (const model of img2imgModels) {
       try {
@@ -84,8 +86,9 @@ async function getLiveCryptoSnapshot(queryText) {
             inputs: promptText,
             parameters: { image: base64Img.replace(/^data:image\/\w+;base64,/, '') }
           })
-        }, 40000);
-        if (r.ok) {
+        }, 18000);
+        const cType = r.headers.get('content-type') || '';
+        if (r.ok && cType.startsWith('image/')) {
           const buf = await r.arrayBuffer();
           return {
             imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
@@ -96,8 +99,76 @@ async function getLiveCryptoSnapshot(queryText) {
     }
   }
 
+  // ২. প্রাইমারি লেয়ার: Airforce ফিল্টারলেস মডেলসমূহ (নতুন ৭টি)
+  if (airforceKey) {
+    const airforceModels = ['flux', 'flux-realism', 'flux-3d', 'flux-anime', 'anydark', 'z-image-turbo', 'sd3-turbo'];
+    for (const model of airforceModels) {
+      try {
+        const r = await fetchWithTimeout(airforceUrl, {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + airforceKey,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ model: model, prompt: promptText, size: '1024x1024' })
+        }, 15000);
+        if (r.ok) {
+          const data = await r.json().catch(() => null);
+          const imgUrl = data?.data?.[0]?.url || data?.url;
+          const b64 = data?.data?.[0]?.b64_json;
+          if (b64) {
+            return { imageUrl: 'data:image/jpeg;base64,' + b64, engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
+          } else if (imgUrl) {
+            const imgRes = await fetchWithTimeout(imgUrl, { method: 'GET' }, 12000);
+            if (imgRes.ok) {
+              const buf = await imgRes.arrayBuffer();
+              return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'AIRFORCE (' + model.toUpperCase() + ')' };
+            }
+          }
+        }
+      } catch {}
+    }
+          }
+    // ৩. সেকেন্ডারি লেয়ার: Cloudflare Workers AI (নতুন ৪টি সুপার-ফাস্ট মডেল)
+  if (cfToken && cfAccountId) {
+    const cfModels = [
+      '@cf/black-forest-labs/flux-1-schnell',
+      '@cf/black-forest-labs/flux-2-klein-9b',
+      '@cf/bytedance/stable-diffusion-xl-lightning',
+      '@cf/lykon/dreamshaper-8-lcm'
+    ];
+    for (const model of cfModels) {
+      try {
+        const cfUrl = `https://cloudflare.com{cfAccountId}/ai/run/${model}`;
+        const r = await fetchWithTimeout(cfUrl, {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + cfToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: promptText })
+        }, 15000);
+        if (r.ok) {
+          const cType = r.headers.get('content-type') || '';
+          if (cType.includes('application/json')) {
+            const json = await r.json();
+            if (json?.result?.image) {
+              return { imageUrl: 'data:image/jpeg;base64,' + json.result.image, engine: 'CF-AI (' + model.split('/').pop() + ')' };
+            }
+          } else if (cType.startsWith('image/')) {
+            const buf = await r.arrayBuffer();
+            return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'CF-AI (' + model.split('/').pop() + ')' };
+          }
+        }
+      } catch {}
+    }
+  }
+
+  // ৪. টার্শিয়ারি লেয়ার: নতুন আনসেন্সরড HF মডেল + আপনার আগের ২২টি মডেল
   if (hfToken) {
-    const hfImageModels = [
+    const allHfModels = [
+      'chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized',
+      'RunDiffusion/Juggernaut-XL-v9',
+      'Linaqruf/animagine-xl-3.1',
+      'cagliostrolab/animagine-xl-4.0',
+      'Lykon/dreamshaper-xl-v2-turbo',
       'black-forest-labs/FLUX.1-dev',
       'black-forest-labs/FLUX.1-schnell',
       'stabilityai/stable-diffusion-xl-base-1.0',
@@ -111,7 +182,6 @@ async function getLiveCryptoSnapshot(queryText) {
       'SG161222/RealVisXL_V4.0',
       'Lykon/DreamShaper',
       'Lykon/dreamshaper-xl-1-0',
-      'cagliostrolab/animagine-xl-3.1',
       'Linaqruf/anything-v3.0',
       'gsdf/Counterfeit-V2.5',
       'stablediffusionapi/deliberate-v2',
@@ -121,17 +191,16 @@ async function getLiveCryptoSnapshot(queryText) {
       'THUDM/CogView3-Plus-3B',
       'ByteDance/SDXL-Lightning'
     ];
-    for (const model of hfImageModels) {
+    
+      for (const model of allHfModels) {
       try {
         const r = await fetchWithTimeout(hfBase + model, {
           method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + hfToken,
-            'Content-Type': 'application/json'
-          },
+          headers: { 'Authorization': 'Bearer ' + hfToken, 'Content-Type': 'application/json' },
           body: JSON.stringify({ inputs: promptText })
-        }, 30000);
-        if (r.ok) {
+        }, 12000);
+        const cType = r.headers.get('content-type') || '';
+        if (r.ok && cType.startsWith('image/')) {
           const buf = await r.arrayBuffer();
           return {
             imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
@@ -142,12 +211,14 @@ async function getLiveCryptoSnapshot(queryText) {
     }
   }
 
+  // ৫. আল্টিমেট ফ্রি ব্যাকআপ: Pollinations.ai (কোনো API Key লাগে না)
   const fallbackEngines = ['flux', 'flux-realism', 'flux-anime', 'flux-3d', 'any-dark', 'turbo'];
   for (const eng of fallbackEngines) {
     try {
       const imgUrl = pollBase + encodedPrompt + '?width=1024&height=1024&seed=' + seed + '&nologo=true&safe=false&model=' + eng;
-      const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 35000);
-      if (r.ok) {
+      const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 15000);
+      const cType = r.headers.get('content-type') || '';
+      if (r.ok && cType.startsWith('image/')) {
         const buf = await r.arrayBuffer();
         return {
           imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
@@ -158,9 +229,8 @@ async function getLiveCryptoSnapshot(queryText) {
   }
 
   throw new Error('Image server busy, please retry.');
-    }
+}
 
-  
   module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -200,7 +270,10 @@ async function getLiveCryptoSnapshot(queryText) {
     const OPENROUTER_KEY = process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY || '';
     const FEATHERLESS_KEY = process.env.FEATHERLESS_API_KEY || '';
     const HF_TOKEN = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
-
+    const AIRFORCE_KEY = process.env.AIRFORCE_API_KEY || '';
+    const CF_TOKEN = process.env.ADMIN_CF_TOKEN || '';
+    const CF_ACCOUNT_ID = process.env.ADMIN_CF_ACCOUNT_ID || '';
+    
     const conversationMemory = buildConversationContext(body.messages);
     const liveMarketFeed = isMarketQuery ? await getLiveCryptoSnapshot(prompt) : '';
     const isTruthMode = Boolean(body.truthMode || body.truth || String(body.model || '').toLowerCase().includes('truth'));
@@ -209,7 +282,8 @@ async function getLiveCryptoSnapshot(queryText) {
       /(create|generate|make|draw|design|edit|produce|render).*(image|picture|photo|pic|art|portrait|wallpaper|logo|chobi|pikchar)|ছবি বানা|ছবি তৈরি|ছবি আঁক|পিকচার বানা|ফটো বানা|এডিট কর|chobi bana|picture bana|photo bana|img2img|image to image/i.test(prompt);
     
     if (isImageGenRequest) {
-      const imgRes = await generateUncensoredImage(prompt, incomingImage, HF_TOKEN);
+          const imgRes = await generateUncensoredImage(prompt, incomingImage, HF_TOKEN, AIRFORCE_KEY, CF_TOKEN, CF_ACCOUNT_ID);
+      
       return res.status(200).json({
         reply: isTruthMode ? 'TRUTH-AI Uncensored Image Generated:' : 'APEX Mode Image Generated:',
         generatedImage: imgRes.imageUrl,
