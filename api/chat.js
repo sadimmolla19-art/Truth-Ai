@@ -212,24 +212,31 @@ async function generateUncensoredImage(promptText, base64Img, hfToken, airforceK
     }
   }
 
-  // ৫. আল্টিমেট ফ্রি ব্যাকআপ: Pollinations.ai (কোনো API Key লাগে না)
-  const fallbackEngines = ['flux', 'flux-realism', 'flux-anime', 'flux-3d', 'any-dark', 'turbo'];
+    // ৫. আল্টিমেট ফ্রি ব্যাকআপ: Pollinations.ai (সরাসরি ফাস্ট রিকোয়েস্ট)
+  let debugErrors = [];
+  const fallbackEngines = ['flux', 'turbo'];
   for (const eng of fallbackEngines) {
     try {
-      const imgUrl = pollBase + encodedPrompt + '?width=1024&height=1024&seed=' + seed + '&nologo=true&safe=false&model=' + eng;
-      const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 15000);
-      const cType = r.headers.get('content-type') || '';
-      if (r.ok && cType.startsWith('image/')) {
+      const cleanPrompt = promptText.replace(/^(create|generate|make|draw)\s+(a|an|the)?\s*/i, '').trim() || promptText;
+      const imgUrl = `https://pollinations.ai{encodeURIComponent(cleanPrompt)}?width=768&height=768&seed=${seed}&nologo=true&safe=false&model=${eng}`;
+      const r = await fetchWithTimeout(imgUrl, { method: 'GET' }, 20000);
+      if (r.ok) {
         const buf = await r.arrayBuffer();
-        return {
-          imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
-          engine: 'FREE-IMAGE (' + eng.toUpperCase() + ')'
-        };
+        if (buf.byteLength > 2000) {
+          return {
+            imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'),
+            engine: 'FREE-IMAGE (' + eng.toUpperCase() + ')'
+          };
+        }
+      } else {
+        debugErrors.push(`Poll-${eng}:${r.status}`);
       }
-    } catch {}
+    } catch (e) {
+      debugErrors.push(`Poll-${eng}:${e.message}`);
+    }
   }
 
-  throw new Error('Image server busy, please retry.');
+  throw new Error('Server busy (' + (debugErrors.join(', ') || 'All providers failed - check Vercel Env Keys') + ')');
 }
 
   module.exports = async function handler(req, res) {
