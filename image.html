@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Satyexa AI - Image Generator</title>
+  <style>
+    body { font-family: sans-serif; background: #030712; color: white; padding: 20px; text-align: center; }
+    .box { max-width: 500px; margin: auto; background: #111827; padding: 20px; border-radius: 12px; border: 1px solid #1f2937; }
+    input, textarea, button { width: 100%; box-sizing: border-box; margin: 10px 0; padding: 12px; border-radius: 8px; border: none; font-size: 16px; }
+    input, textarea { background: #1f2937; color: white; border: 1px solid #374151; }
+    button { background: linear-gradient(135deg, #10b981, #06b6d4); color: white; font-weight: bold; cursor: pointer; }
+    img { max-width: 100%; margin-top: 20px; border-radius: 10px; border: 1px solid #374151; }
+  </style>
+</head>
+<body>
+
+  <div class="box">
+    <h2>Satyexa AI Image Studio</h2>
+    
+    <!-- Colab API লিংক (নতুন লিংক পেলে এখানে পরিবর্তন করবেন) -->
+    <input type="text" id="apiUrl" value="https://loca.lt" placeholder="Colab API লিংক পেস্ট করুন" />
+    
+    <!-- আপনার কমান্ড বা প্রম্পট -->
+    <textarea id="prompt" rows="3" placeholder="কমান্ড লিখুন (যেমন: /imagine a cyberpunk girl...)"></textarea>
+    
+    <button onclick="generate()">Generate Picture</button>
+    <p id="status" style="color: #9ca3af; font-size: 14px;"></p>
+    <img id="resultImg" style="display:none;" />
+  </div>
+
+  <script>
+    async function generate() {
+      const apiUrl = document.getElementById("apiUrl").value.trim().replace(/\/$/, "");
+      let prompt = document.getElementById("prompt").value.trim();
+      
+      if (prompt.startsWith("/imagine")) {
+        prompt = prompt.replace("/imagine", "").trim();
+      }
+
+      if (!apiUrl || !prompt) {
+        alert("API লিংক এবং কমান্ড দুটিই দিন!");
+        return;
+      }
+
+      document.getElementById("status").innerText = "ছবি তৈরি হচ্ছে, কয়েক সেকেন্ড অপেক্ষা করুন...";
+      document.getElementById("resultImg").style.display = "none";
+
+      try {
+        const response = await fetch(`${apiUrl}/generate`, {
+          method: "POST",
+          headers: { 
+            "Content-Type": "application/json",
+            "Bypass-Tunnel-Reminder": "true"
+          },
+          body: JSON.stringify({ prompt: prompt })
+        });
+
+        const data = await response.json();
+        const img = document.getElementById("resultImg");
+        img.src = data.image;
+        img.style.display = "block";
+        document.getElementById("status").innerText = "সম্পন্ন হয়েছে!";
+      } catch (err) {
+        document.getElementById("status").innerText = "এরর হয়েছে! Colab চালু আছে কি না এবং লিংক ঠিক আছে কি না দেখুন।";
+      }
+    }
+  </script>
+
+</body>
+</html>
