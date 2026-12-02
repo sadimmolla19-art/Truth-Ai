@@ -400,6 +400,64 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
 
               formFilled = await page.evaluate(({ email, password, usernameToUse, fullName }) => {
                 const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([disabled]), textarea'));
+                                if (inputs.length === 0) return false;
+                const nameParts = fullName.split(' ');
+                inputs.forEach(inp => {
+                  const attr = (inp.type + ' ' + inp.name + ' ' + inp.id + ' ' + inp.placeholder).toLowerCase();
+                  if (inp.type === 'checkbox') { inp.checked = true; }
+                  else if (attr.includes('email')) { inp.value = email; }
+                  else if (attr.includes('pass')) { inp.value = password; }
+                  else if (attr.includes('user')) { inp.value = usernameToUse; }
+                  else if (attr.includes('first')) { inp.value = nameParts.at(0) || 'Sadim'; }
+                  else if (attr.includes('last')) { inp.value = nameParts.at(1) || 'Molla'; }
+                  else if (attr.includes('name')) { inp.value = fullName; }
+                  else if (attr.includes('phone') || attr.includes('mobile')) { inp.value = '01700000000'; }
+                  inp.dispatchEvent(new Event('input', { bubbles: true }));
+                  inp.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                const btns = Array.from(document.querySelectorAll('button, input[type="submit"]'));
+                const target = btns.find(b => /sign up|register|create|submit|next|continue|join/i.test(b.innerText || b.value || ''));
+                if (target) target.click();
+                return true;
+              }, { email: ${JSON.stringify(safeEmail)}, password: ${JSON.stringify(safePass)}, usernameToUse: ${JSON.stringify(usernameToUse)}, fullName: ${JSON.stringify(safeFullName)} });
+
+              if (formFilled) {
+                await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 8000 }).catch(() => {});
+              }
+            }
+
+            const title = await page.title();
+            const finalUrl = page.url();
+            const content = await page.evaluate(() => document.body.innerText.slice(0, 3500));
+            const topLinks = await page.evaluate(() => Array.from(document.querySelectorAll('a[href]')).slice(0, 10).map(a => a.innerText.trim() + ' -> ' + a.href).filter(Boolean).join('\n'));
+            const screenshot = await page.screenshot({ encoding: 'base64', type: 'jpeg', quality: 65 });
+            return { data: { title, finalUrl, formFilled, username: usernameToUse, email: ${JSON.stringify(safeEmail)}, content, topLinks, screenshot }, type: 'application/json' };
+          };
+        `;
+
+        const r = await fetchWithTimeout(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/javascript' },
+          body: script
+        }, 28000);
+
+        if (!r.ok) {
+          const errTxt = await r.text().catch(() => '');
+          return { report: `\n[HEADLESS AGENT ERROR]: Browserless HTTP ${r.status} - ${errTxt.slice(0, 200)}\n`, screenshot: null };
+        }
+        const json = await r.json();
+        return {
+          report: `\n[HEADLESS CHROME AGENT EXECUTION REPORT]:\nTarget URL: ${targetUrl}\nFinal URL: ${json.data?.finalUrl}\nPage Title: ${json.data?.title}\nForm Auto-Filled & Submitted: ${json.data?.formFilled}\nGenerated Credentials: Email=${json.data?.email}, Username=${json.data?.username}, Password=${safePass}\nExtracted Page Content:\n${json.data?.content}\nKey Links Found:\n${json.data?.topLinks}\n`,
+          screenshot: json.data?.screenshot ? `data:image/jpeg;base64,${json.data.screenshot}` : null
+        };
+      } catch (e) {
+        return { report: `\n[HEADLESS AGENT ERROR]: ${e.message}\n`, screenshot: null };
+      }
+    }
+
+    const headlessResult = await runHeadlessAgent(prompt);
+    const headlessReport = headlessResult ? headlessResult.report : '';
+    
                     let systemPrompt = body.customPersona || `You are Satyexa AI (APEX-GOD-MODE), an autonomous AI system with a built-in Headless Chrome Browser Agent, Multimodal Vision (Image/Video/PDF), and Live Market Feed.
 CRITICAL RULES:
 - You DO have a real Headless Chrome Browser Agent. NEVER say "I cannot open websites" or "I cannot create accounts".
