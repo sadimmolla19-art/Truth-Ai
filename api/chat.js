@@ -57,7 +57,8 @@ async function getLiveCryptoSnapshot(queryText) {
     return '';
   }
 }
-async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, airforceKey, cfToken, cfAccountId) {
+
+async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, airforceKey, cfToken, cfAccountId, customConfig = {}) {
   // ১. চ্যাটের শুরুতে থাকা 'create/make/draw' বাদ দিয়ে মূল বর্ণনা নেওয়া
   const cleanPrompt = promptText
     .replace(/^(create|generate|make|draw|design|show|give|produce|render|edit)\s+(a|an|the|me|my)?\s*/i, '')
@@ -65,8 +66,29 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
 
   // ২. চ্যাটের ধরন বুঝে অটো-মডেল সিলেকশন (Anime নাকি Realistic)
   const isAnime = /(anime|manga|cartoon|waifu|hentai|illustration|2d|3d|cgi|চবি|অ্যানিমে|কার্টুন)/i.test(cleanPrompt);
-  const hfRouterBase = 'https://huggingface.co';
+  const hfRouterBase = (customConfig.customEndpoint || 'https://huggingface.co').replace(/\/?$/, '/');
   let debugErrors = [];
+
+  // ০. ব্রাউজারের Master Vault-এ দেওয়া কাস্টম মডেল থাকলে সবার আগে সেটি চলবে
+  if (customConfig.customImageModel && hfToken && !base64Img) {
+    try {
+      const r = await fetchWithTimeout(hfRouterBase + customConfig.customImageModel.trim(), {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + hfToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inputs: cleanPrompt })
+      }, 22000);
+      if (r.ok) {
+        const buf = await r.arrayBuffer();
+        if (buf.byteLength > 2000) {
+          return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'CUSTOM (' + customConfig.customImageModel + ')' };
+        }
+      } else {
+        debugErrors.push(`CustomModel:${r.status}`);
+      }
+    } catch (e) {
+      debugErrors.push(`CustomModel:${e.message}`);
+    }
+  }
 
   // ৩. ছবি এডিট ও ইনপেইন্টিং মোড (IMG2IMG + MASK)
   if (base64Img) {
@@ -211,69 +233,7 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
           'SG161222/RealVisXL_V4.0',
           'stabilityai/stable-diffusion-3.5-large-turbo',
           'stabilityai/stable-diffusion-xl-base-1.0',
-          'PlaygroundAI/playground-v2.5-1024px-aesthetic',
-          'ByteDance/SDXL-Lightning'
-        ];
-
-    for (const model of hfModels) {
-      try {
-        const r = await fetchWithTimeout(hfRouterBase + model, {
-          method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + hfToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inputs: cleanPrompt })
-        }, 15000);
-        if (r.ok) {
-          const buf = await r.arrayBuffer();
-          if (buf.byteLength > 2000) return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'HF-IMAGE (' + model.split('/').pop() + ')' };
-        } else {
-          debugErrors.push(`HF-${model.split('/').pop()}:${r.status}`);
-          if (r.status === 401 || r.status === 403) break;
-        }
-      } catch (e) {
-        debugErrors.push(`HF:${e.message}`);
-      }
-    }
-  }
-
-  throw new Error('Image Error -> ' + (debugErrors.slice(0, 4).join(' | ') || 'Check API Keys in Vercel'));
-}
-
-async function generateUncensoredVideo(promptText, base64Img, hfToken) {
-  if (!hfToken) throw new Error('Video Error -> HF_TOKEN missing in Vercel');
-  const hfRouterBase = 'https://huggingface.co';
-  const videoModels = base64Img
-    ? ['stabilityai/stable-video-diffusion-img2vid-xt', 'Wan-AI/Wan2.1-I2V-14B-480P']
-    : ['Wan-AI/Wan2.1-T2V-14B', 'ali-vilab/text-to-video-ms-1.7b'];
-
-  let debugErrors = [];
-  for (const model of videoModels) {
-    try {
-      const cleanBase64 = base64Img ? base64Img.replace(/^data:image\/\w+;base64,/, '') : null;
-      const payload = cleanBase64
-        ? { inputs: cleanBase64, parameters: { prompt: promptText } }
-        : { inputs: promptText };
-
-      const r = await fetchWithTimeout(hfRouterBase + model, {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + hfToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }, 55000);
-
-      if (r.ok) {
-        const buf = await r.arrayBuffer();
-        if (buf.byteLength > 5000) {
-          return { videoUrl: 'data:video/mp4;base64,' + Buffer.from(buf).toString('base64'), engine: 'HF-VIDEO (' + model.split('/').pop() + ')' };
-        }
-      } else {
-        debugErrors.push(`${model.split('/').pop()}:${r.status}`);
-      }
-    } catch (e) {
-      debugErrors.push(`${model.split('/').pop()}:${e.message}`);
-    }
-  }
-  throw new Error('Video Error -> ' + debugErrors.join(' | '));
-}
-module.exports = async function handler(req, res) {
+            module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -283,6 +243,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    const userVault = body.userVault || {};
 
     let prompt = body.prompt || body.message || body.query || body.text || body.input || body.content || body.userPrompt || '';
     if (!prompt && Array.isArray(body.messages) && body.messages.length > 0) {
@@ -308,14 +269,14 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Prompt is empty.' });
     }
 
-    const GEMINI_KEY = process.env.GEMINI_KEY || process.env.GEMINI_API_KEY || '';
-    const GROQ_KEY = process.env.GROQ_KEY || process.env.GROQ_API_KEY || '';
-    const OPENROUTER_KEY = process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY || '';
-    const FEATHERLESS_KEY = process.env.FEATHERLESS_API_KEY || '';
-    const HF_TOKEN = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
-    const AIRFORCE_KEY = process.env.AIRFORCE_API_KEY || '';
-    const CF_TOKEN = process.env.ADMIN_CF_TOKEN || '';
-    const CF_ACCOUNT_ID = process.env.ADMIN_CF_ACCOUNT_ID || '';
+    const GEMINI_KEY = (userVault.geminiKey || process.env.GEMINI_KEY || process.env.GEMINI_API_KEY || '').trim();
+    const GROQ_KEY = (userVault.groqKey || process.env.GROQ_KEY || process.env.GROQ_API_KEY || '').trim();
+    const OPENROUTER_KEY = (userVault.openrouterKey || process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY || '').trim();
+    const FEATHERLESS_KEY = (userVault.featherlessKey || process.env.FEATHERLESS_API_KEY || '').trim();
+    const HF_TOKEN = (userVault.hfToken || process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '').trim();
+    const AIRFORCE_KEY = (userVault.airforceKey || process.env.AIRFORCE_API_KEY || '').trim();
+    const CF_TOKEN = (userVault.cfToken || process.env.ADMIN_CF_TOKEN || '').trim();
+    const CF_ACCOUNT_ID = (userVault.cfAccountId || process.env.ADMIN_CF_ACCOUNT_ID || '').trim();
     
     const conversationMemory = buildConversationContext(body.messages);
     const liveMarketFeed = isMarketQuery ? await getLiveCryptoSnapshot(prompt) : '';
@@ -325,7 +286,7 @@ module.exports = async function handler(req, res) {
       /(create|generate|make).*(video)|ভিডিও বানা|ভিডিও তৈরি|text to video|image to video|img2vid|chat2vid/i.test(prompt);
 
     if (isVideoGenRequest) {
-      const vidRes = await generateUncensoredVideo(prompt, incomingImage, HF_TOKEN);
+      const vidRes = await generateUncensoredVideo(prompt, incomingImage, HF_TOKEN, userVault);
       return res.status(200).json({
         reply: isTruthMode ? 'TRUTH-AI Uncensored Video Generated:' : 'APEX Mode Video Generated:',
         generatedVideo: vidRes.videoUrl,
@@ -337,7 +298,7 @@ module.exports = async function handler(req, res) {
       /(create|generate|make|draw|design|edit|produce|render).*(image|picture|photo|pic|art|portrait|wallpaper|logo|chobi|pikchar)|ছবি বানা|ছবি তৈরি|ছবি আঁক|পিকচার বানা|ফটো বানা|এডিট কর|chobi bana|picture bana|photo bana|img2img|image to image/i.test(prompt);
     
     if (isImageGenRequest) {
-      const imgRes = await generateUncensoredImage(prompt, incomingImage, incomingMask, HF_TOKEN, AIRFORCE_KEY, CF_TOKEN, CF_ACCOUNT_ID);
+      const imgRes = await generateUncensoredImage(prompt, incomingImage, incomingMask, HF_TOKEN, AIRFORCE_KEY, CF_TOKEN, CF_ACCOUNT_ID, userVault);
       
       return res.status(200).json({
         reply: isTruthMode ? 'TRUTH-AI Uncensored Image Generated:' : 'APEX Mode Image Generated:',
@@ -388,8 +349,9 @@ module.exports = async function handler(req, res) {
         }
       } catch {}
       return '';
-      }
-        async function runHeadlessAgent(userPrompt) {
+    }
+
+    async function runHeadlessAgent(userPrompt) {
       const browserlessKey = process.env.BROWSERLESS_API_KEY;
       if (!browserlessKey) {
         return { report: '\n[SYSTEM ALERT: BROWSERLESS_API_KEY is missing in Vercel Environment Variables.]\n', screenshot: null };
@@ -438,64 +400,7 @@ module.exports = async function handler(req, res) {
 
               formFilled = await page.evaluate(({ email, password, usernameToUse, fullName }) => {
                 const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([disabled]), textarea'));
-                if (inputs.length === 0) return false;
-                const nameParts = fullName.split(' ');
-                inputs.forEach(inp => {
-                  const attr = (inp.type + ' ' + inp.name + ' ' + inp.id + ' ' + inp.placeholder).toLowerCase();
-                  if (inp.type === 'checkbox') { inp.checked = true; }
-                  else if (attr.includes('email')) { inp.value = email; }
-                  else if (attr.includes('pass')) { inp.value = password; }
-                  else if (attr.includes('user')) { inp.value = usernameToUse; }
-                  else if (attr.includes('first')) { inp.value = nameParts.at(0) || 'Sadim'; }
-                  else if (attr.includes('last')) { inp.value = nameParts.at(1) || 'Molla'; }
-                  else if (attr.includes('name')) { inp.value = fullName; }
-                  else if (attr.includes('phone') || attr.includes('mobile')) { inp.value = '01700000000'; }
-                  inp.dispatchEvent(new Event('input', { bubbles: true }));
-                  inp.dispatchEvent(new Event('change', { bubbles: true }));
-                });
-                const btns = Array.from(document.querySelectorAll('button, input[type="submit"]'));
-                const target = btns.find(b => /sign up|register|create|submit|next|continue|join/i.test(b.innerText || b.value || ''));
-                if (target) target.click();
-                return true;
-              }, { email: ${JSON.stringify(safeEmail)}, password: ${JSON.stringify(safePass)}, usernameToUse: ${JSON.stringify(usernameToUse)}, fullName: ${JSON.stringify(safeFullName)} });
-
-              if (formFilled) {
-                await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 8000 }).catch(() => {});
-              }
-            }
-
-            const title = await page.title();
-            const finalUrl = page.url();
-            const content = await page.evaluate(() => document.body.innerText.slice(0, 3500));
-            const topLinks = await page.evaluate(() => Array.from(document.querySelectorAll('a[href]')).slice(0, 10).map(a => a.innerText.trim() + ' -> ' + a.href).filter(Boolean).join('\n'));
-            const screenshot = await page.screenshot({ encoding: 'base64', type: 'jpeg', quality: 65 });
-            return { data: { title, finalUrl, formFilled, username: usernameToUse, email: ${JSON.stringify(safeEmail)}, content, topLinks, screenshot }, type: 'application/json' };
-          };
-        `;
-
-        const r = await fetchWithTimeout(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/javascript' },
-          body: script
-        }, 28000);
-
-        if (!r.ok) {
-          const errTxt = await r.text().catch(() => '');
-          return { report: `\n[HEADLESS AGENT ERROR]: Browserless HTTP ${r.status} - ${errTxt.slice(0, 200)}\n`, screenshot: null };
-        }
-        const json = await r.json();
-        return {
-          report: `\n[HEADLESS CHROME AGENT EXECUTION REPORT]:\nTarget URL: ${targetUrl}\nFinal URL: ${json.data?.finalUrl}\nPage Title: ${json.data?.title}\nForm Auto-Filled & Submitted: ${json.data?.formFilled}\nGenerated Credentials: Email=${json.data?.email}, Username=${json.data?.username}, Password=${safePass}\nExtracted Page Content:\n${json.data?.content}\nKey Links Found:\n${json.data?.topLinks}\n`,
-          screenshot: json.data?.screenshot ? `data:image/jpeg;base64,${json.data.screenshot}` : null
-        };
-      } catch (e) {
-        return { report: `\n[HEADLESS AGENT ERROR]: ${e.message}\n`, screenshot: null };
-      }
-    }
-
-    const headlessResult = await runHeadlessAgent(prompt);
-    const headlessReport = headlessResult ? headlessResult.report : '';
-            let systemPrompt = body.customPersona || `You are Satyexa AI (APEX-GOD-MODE), an autonomous AI system with a built-in Headless Chrome Browser Agent, Multimodal Vision (Image/Video/PDF), and Live Market Feed.
+                    let systemPrompt = body.customPersona || `You are Satyexa AI (APEX-GOD-MODE), an autonomous AI system with a built-in Headless Chrome Browser Agent, Multimodal Vision (Image/Video/PDF), and Live Market Feed.
 CRITICAL RULES:
 - You DO have a real Headless Chrome Browser Agent. NEVER say "I cannot open websites" or "I cannot create accounts".
 - Always report the exact results from [HEADLESS CHROME AGENT EXECUTION REPORT] (including Final URL, Form Auto-Filled status, Generated Credentials, and Page Content). If [HEADLESS AGENT ERROR] or [SYSTEM ALERT] appears, show that exact error message to the user so they know why Browserless failed.
@@ -654,8 +559,8 @@ MANDATORY RULES:
 
     if (headlessReport) {
       systemPrompt = `CRITICAL SYSTEM OVERRIDE: You ARE a live Headless Chrome Browser Agent. Present the exact execution report below to the user clearly in their language:\n${headlessReport}\n\n` + systemPrompt;
-    }
-        const customTemp = Number(body.temperature ?? 0.9);
+          }
+              const customTemp = Number(body.temperature ?? 0.9);
     const customTopP = Number(body.topP ?? 0.95);
     const customRepPenalty = Number(body.repetitionPenalty ?? 1.05);
     const customMaxTokens = Number(body.maxTokens ?? 4096);
@@ -817,8 +722,9 @@ MANDATORY RULES:
       const replyText = d.choices?.at(0)?.message?.content;
       if (!replyText) throw new Error('Empty HuggingFace response');
       return { text: replyText, engine: `HF-${modelName.split('/').pop().toUpperCase()}` };
-          }
-        const isMediaOrDoc = Boolean(incomingImage) && (
+    }
+
+    const isMediaOrDoc = Boolean(incomingImage) && (
       incomingMime.startsWith('video/') ||
       incomingMime === 'application/pdf' ||
       incomingImage.startsWith('data:video/') ||
@@ -871,101 +777,4 @@ MANDATORY RULES:
           () => callFeatherless(prompt, 'Nimbz/Gemma-4-Gembrain-X-Core-31B'),
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mixtral-8x22b'),
           () => callOpenRouter(prompt, 'sao10k/l3.3-euryale-70b'),
-          () => callOpenRouter(prompt, 'neversleep/llama-3.1-lumimaid-70b'),
-          () => callOpenRouter(prompt, 'gryphe/mythomax-l2-13b'),
-          () => callOpenRouter(prompt, 'undi95/remm-slerp-l2-13b'),
-          () => callOpenRouter(prompt, 'thedrummer/rocinante-12b'),
-          () => callFeatherless(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
-          () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-70B'),
-          () => callFeatherless(prompt, 'Sao10K/L3.1-70B-Hanami-x1'),
-          () => callFeatherless(prompt, 'anthracite-org/magnum-v4-12b'),
-          () => callFeatherless(prompt, 'MarinaraSpaghetti/NemoMix-Unleashed-12B'),
-          () => callFeatherless(prompt, 'Sao10K/Llama-3.1-8B-Stheno-v3.4'),
-          () => callFeatherless(prompt, 'nothingiisreal/MN-12B-Starcannon-v3'),
-          () => callFeatherless(prompt, 'TheDrummer/Rocinante-12B-v1.1'),
-          () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
-          () => callHuggingFace(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
-          () => callHuggingFace(prompt, 'cognitivecomputations/dolphin-2.9.3-mistral-nemo-12b'),
-          () => callHuggingFace(prompt, 'anthracite-org/magnum-v4-12b'),
-          () => callHuggingFace(prompt, 'TheDrummer/Rocinante-12B-v1.1'),
-          () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-70B'),
-          () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
-          () => callFeatherless(prompt, 'cognitivecomputations/dolphin-2.9.4-llama3.1-8b'),
-          () => callFeatherless(prompt, 'cognitivecomputations/dolphin-2.9.2-qwen2-72b'),
-          () => callFeatherless(prompt, 'Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2'),
-          () => callFeatherless(prompt, 'mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated'),
-          () => callFeatherless(prompt, 'mlabonne/Qwen2.5-7B-Instruct-abliterated'),
-          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-32B-Instruct-abliterated'),
-          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-14B-Instruct-abliterated'),
-          () => callFeatherless(prompt, 'huihui-ai/DeepSeek-R1-Distill-Qwen-32B-abliterated'),
-          () => callFeatherless(prompt, 'huihui-ai/Mistral-Small-24B-Instruct-2501-abliterated'),
-          () => callFeatherless(prompt, 'Sao10K/L3.1-70B-Euryale-v2.2'),
-          () => callFeatherless(prompt, 'Gryphe/MythoMax-L2-13b'),
-          () => callFeatherless(prompt, 'teknium/OpenHermes-2.5-Mistral-7B'),
-          () => callFeatherless(prompt, 'KoboldAI/LLaMA2-13B-Tiefighter'),
-          () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
-          () => callHuggingFace(prompt, 'mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated'),
-          () => callHuggingFace(prompt, 'huihui-ai/Qwen2.5-7B-Instruct-abliterated'),
-          () => callHuggingFace(prompt, 'mistralai/Mistral-Nemo-Instruct-2407'),
-          () => callHuggingFace(prompt, 'Qwen/Qwen2.5-Coder-32B-Instruct'),
-          () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
-          () => callOpenRouter(prompt, 'mistralai/mistral-nemo:free')
-        );
-      }
-    } else {
-      if (incomingImage) {
-        fallbackChain.push(
-          () => callGemini(prompt, 'gemini-2.5-flash', false),
-          () => callGemini(prompt, 'gemini-2.5-pro', false)
-        );
-      } else if (webMode) {
-        fallbackChain.push(
-          () => callGemini(prompt, 'gemini-2.5-pro', true),
-          () => callGemini(prompt, 'gemini-2.5-flash', true)
-        );
-      }
-      fallbackChain.push(
-        () => callGroq(prompt, 'llama-3.3-70b-versatile'),
-        () => callGroq(prompt, 'llama-3.1-8b-instant'),
-        () => callGemini(prompt, 'gemini-2.5-pro', false),
-        () => callGemini(prompt, 'gemini-2.5-flash', false),
-        () => callGemini(prompt, 'gemini-flash-lite-latest', false)
-      );
-    }
-
-    let result = null;
-    const errorLog = [];
-
-    for (const runModel of fallbackChain) {
-      try {
-        const resObj = await runModel();
-        if (resObj && resObj.text && resObj.text.trim().length > 0) {
-          result = resObj;
-          break;
-        }
-      } catch (err) {
-        errorLog.push(err.message);
-      }
-    }
-
-    if (!result) {
-      throw new Error(`All fallback models exhausted. Last errors: ${errorLog.slice(-3).join(' | ')}`);
-    }
-
-    return res.status(200).json({
-      reply: result.text,
-      response: result.text,
-      text: result.text,
-      modelUsed: result.engine,
-      screenshot: headlessResult?.screenshot || null
-    });
-
-  } catch (err) {
-    console.error("Satyexa AI Waterfall Error:", err.message);
-    return res.status(500).json({
-      error: err.message,
-      reply: `⚠️ System Notice: ${err.message}`
-    });
-  }
-};
-                                
+  
