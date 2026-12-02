@@ -2012,21 +2012,23 @@ setInterval(function() {
         </button>
       </div>
 
-      <!-- Brush Masking Editor (No Color Picker, Only Mark) -->
+            <!-- Crop-Style Arrow Selection Box (No Color, Only Drag & Resize Handles) -->
       <div id="fl-mask-editor" style="display:none;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;text-align:center;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1e293b;padding:7px 10px;border-radius:8px;margin-bottom:8px;">
-          <span style="font-size:12px;color:#cbd5e1;white-space:nowrap;">🖌️ Mark Size:</span>
-          <input type="range" min="5" max="80" value="30" oninput="window._flBrushSize=this.value;document.getElementById('fl-bsize-lbl').innerText=this.value;" style="flex:1;margin:0;accent-color:#ef4444;" />
-          <span id="fl-bsize-lbl" style="font-size:12px;font-weight:bold;color:#f87171;">30</span>
-          <button type="button" onclick="window._clearFlMask()" style="background:#475569;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;">Clear</button>
-          <button type="button" onclick="window._clearFlGallery()" style="background:#ef4444;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;">✕</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;background:#1e293b;padding:7px 10px;border-radius:8px;margin-bottom:8px;">
+          <span style="font-size:12px;color:#38bdf8;font-weight:bold;">✥ বক্সের কোণার অ্যারো টেনে অংশ সিলেক্ট করুন</span>
+          <button type="button" onclick="window._clearFlGallery()" style="background:#ef4444;color:#fff;border:none;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:bold;">✕ Remove</button>
         </div>
-        <p style="font-size:11.5px;color:#38bdf8;margin:0 0 8px;">ছবির যতটুকু মার্ক করবেন, ঠিক ততটুকুই বদলাবে (বাকি অংশ ১%-ও বদলাবে না):</p>
-        <div style="position:relative;display:inline-block;max-width:100%;border-radius:8px;overflow:hidden;border:1px solid #475569;touch-action:none;">
-          <img id="fl-base-img" style="display:block;max-width:100%;max-height:340px;user-select:none;" />
-          <canvas id="fl-mask-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair;"></canvas>
+        <div id="fl-crop-container" style="position:relative;display:inline-block;max-width:100%;border-radius:8px;overflow:hidden;border:1px solid #475569;touch-action:none;user-select:none;">
+          <img id="fl-base-img" style="display:block;max-width:100%;max-height:360px;pointer-events:none;" />
+          <div id="fl-crop-box" style="position:absolute;top:20%;left:20%;width:60%;height:60%;border:2px dashed #38bdf8;box-shadow:0 0 0 9999px rgba(0,0,0,0.45);cursor:move;box-sizing:border-box;">
+            <div class="fl-handle" data-dir="nw" style="position:absolute;top:-10px;left:-10px;width:22px;height:22px;background:#38bdf8;color:#000;border-radius:50%;font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:center;cursor:nwse-resize;">↖</div>
+            <div class="fl-handle" data-dir="ne" style="position:absolute;top:-10px;right:-10px;width:22px;height:22px;background:#38bdf8;color:#000;border-radius:50%;font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:center;cursor:nesw-resize;">↗</div>
+            <div class="fl-handle" data-dir="sw" style="position:absolute;bottom:-10px;left:-10px;width:22px;height:22px;background:#38bdf8;color:#000;border-radius:50%;font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:center;cursor:nesw-resize;">↙</div>
+            <div class="fl-handle" data-dir="se" style="position:absolute;bottom:-10px;right:-10px;width:22px;height:22px;background:#38bdf8;color:#000;border-radius:50%;font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:center;cursor:nwse-resize;">↘</div>
+          </div>
         </div>
       </div>
+      
 
       <!-- AI Video Maker Panel (Chat to Video & Image to Video) -->
       <div id="fl-video-panel" style="display:none;background:#0f172a;border:1px solid #8b5cf6;border-radius:10px;padding:12px;">
@@ -2080,40 +2082,74 @@ setInterval(function() {
     colabInp.addEventListener('input', () => localStorage.setItem('satyexa_colab_url', colabInp.value.trim()));
   }
 
-  // Canvas Touch & Mouse Drawing Logic
-  const flCanvas = document.getElementById('fl-mask-canvas');
+  // Crop-Arrow Box Drag & Resize Logic
   const flBaseImg = document.getElementById('fl-base-img');
-  const flCtx = flCanvas.getContext('2d');
+  const flCropBox = document.getElementById('fl-crop-box');
+  const flCropCont = document.getElementById('fl-crop-container');
+  let _dragMode = null, _startX = 0, _startY = 0, _boxRect = {};
 
-  function getFlPos(e) {
-    const r = flCanvas.getBoundingClientRect();
-    const cx = e.touches ? e.touches[0].clientX : e.clientX;
-    const cy = e.touches ? e.touches[0].clientY : e.clientY;
-    return { x: (cx - r.left) * (flCanvas.width / r.width), y: (cy - r.top) * (flCanvas.height / r.height) };
-  }
-  function flStart(e) { window._flIsDrawing = true; flDraw(e); }
-  function flEnd() { window._flIsDrawing = false; flCtx.beginPath(); }
-  function flDraw(e) {
-    if (!window._flIsDrawing) return;
+  function startCropDrag(e) {
+    const touch = e.touches ? e.touches[0] : e;
+    const handle = e.target.closest('.fl-handle');
+    if (handle) {
+      _dragMode = handle.getAttribute('data-dir');
+    } else if (e.target === flCropBox) {
+      _dragMode = 'move';
+    } else {
+      return;
+    }
     e.preventDefault();
-    const p = getFlPos(e);
-    flCtx.lineWidth = window._flBrushSize;
-    flCtx.lineCap = 'round';
-    flCtx.lineJoin = 'round';
-    flCtx.strokeStyle = 'rgba(239, 68, 68, 0.65)';
-    flCtx.lineTo(p.x, p.y);
-    flCtx.stroke();
-    flCtx.beginPath();
-    flCtx.moveTo(p.x, p.y);
+    _startX = touch.clientX;
+    _startY = touch.clientY;
+    _boxRect = {
+      left: flCropBox.offsetLeft,
+      top: flCropBox.offsetTop,
+      width: flCropBox.offsetWidth,
+      height: flCropBox.offsetHeight
+    };
   }
-  flCanvas.addEventListener('mousedown', flStart);
-  flCanvas.addEventListener('mousemove', flDraw);
-  flCanvas.addEventListener('mouseup', flEnd);
-  flCanvas.addEventListener('touchstart', flStart, { passive: false });
-  flCanvas.addEventListener('touchmove', flDraw, { passive: false });
-  flCanvas.addEventListener('touchend', flEnd);
 
-  window._clearFlMask = function() { flCtx.clearRect(0, 0, flCanvas.width, flCanvas.height); };
+  function onCropDrag(e) {
+    if (!_dragMode) return;
+    e.preventDefault();
+    const touch = e.touches ? e.touches[0] : e;
+    const dx = touch.clientX - _startX;
+    const dy = touch.clientY - _startY;
+    const maxW = flCropCont.clientWidth;
+    const maxH = flCropCont.clientHeight;
+    let { left, top, width, height } = _boxRect;
+
+    if (_dragMode === 'move') {
+      left = Math.max(0, Math.min(maxW - width, left + dx));
+      top = Math.max(0, Math.min(maxH - height, top + dy));
+    } else {
+      if (_dragMode.includes('e')) width = Math.max(30, Math.min(maxW - left, width + dx));
+      if (_dragMode.includes('s')) height = Math.max(30, Math.min(maxH - top, height + dy));
+      if (_dragMode.includes('w')) {
+        const newLeft = Math.max(0, Math.min(left + width - 30, left + dx));
+        width += (left - newLeft);
+        left = newLeft;
+      }
+      if (_dragMode.includes('n')) {
+        const newTop = Math.max(0, Math.min(top + height - 30, top + dy));
+        height += (top - newTop);
+        top = newTop;
+      }
+    }
+    flCropBox.style.left = left + 'px';
+    flCropBox.style.top = top + 'px';
+    flCropBox.style.width = width + 'px';
+    flCropBox.style.height = height + 'px';
+  }
+
+  function endCropDrag() { _dragMode = null; }
+
+  flCropCont.addEventListener('mousedown', startCropDrag);
+  window.addEventListener('mousemove', onCropDrag);
+  window.addEventListener('mouseup', endCropDrag);
+  flCropCont.addEventListener('touchstart', startCropDrag, { passive: false });
+  window.addEventListener('touchmove', onCropDrag, { passive: false });
+  window.addEventListener('touchend', endCropDrag);
 
   window._handleFlGallery = function(input) {
     const file = input.files && input.files[0];
@@ -2127,9 +2163,10 @@ setInterval(function() {
       flBaseImg.src = e.target.result;
       flBaseImg.onload = function() {
         document.getElementById('fl-mask-editor').style.display = 'block';
-        flCanvas.width = flBaseImg.clientWidth;
-        flCanvas.height = flBaseImg.clientHeight;
-        window._clearFlMask();
+        flCropBox.style.left = '20%';
+        flCropBox.style.top = '20%';
+        flCropBox.style.width = '60%';
+        flCropBox.style.height = '60%';
       };
     };
     reader.readAsDataURL(file);
@@ -2139,7 +2176,6 @@ setInterval(function() {
     window._flBase64Img = '';
     document.getElementById('fl-img-file').value = '';
     document.getElementById('fl-mask-editor').style.display = 'none';
-    window._clearFlMask();
   };
 
   window._toggleFlVideoPanel = function() {
@@ -2168,16 +2204,22 @@ setInterval(function() {
     tc.width = flBaseImg.naturalWidth;
     tc.height = flBaseImg.naturalHeight;
     const tctx = tc.getContext('2d');
+
     tctx.fillStyle = '#000000';
     tctx.fillRect(0, 0, tc.width, tc.height);
-    tctx.drawImage(flCanvas, 0, 0, tc.width, tc.height);
-    const idata = tctx.getImageData(0, 0, tc.width, tc.height);
-    for (let i = 0; i < idata.data.length; i += 4) {
-      if (idata.data[i] > 50) { idata.data[i] = 255; idata.data[i+1] = 255; idata.data[i+2] = 255; }
-    }
-    tctx.putImageData(idata, 0, 0);
+
+    const scaleX = tc.width / flCropCont.clientWidth;
+    const scaleY = tc.height / flCropCont.clientHeight;
+    const x = flCropBox.offsetLeft * scaleX;
+    const y = flCropBox.offsetTop * scaleY;
+    const w = flCropBox.offsetWidth * scaleX;
+    const h = flCropBox.offsetHeight * scaleY;
+
+    tctx.fillStyle = '#FFFFFF';
+    tctx.fillRect(x, y, w, h);
     return tc.toDataURL('image/png');
-  }
+    }
+    
 
   window._runFilterlessCreator = async function() {
     const p = document.getElementById('fl-prompt-in').value.trim();
