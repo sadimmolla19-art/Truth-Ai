@@ -73,7 +73,7 @@
     .btn-gallery:hover { background: #0369a1; }
     .btn-video-maker { background: linear-gradient(135deg, #8b5cf6, #ec4899); color: white; }
     .btn-video-maker:hover { opacity: 0.9; }
-        #maskEditorContainer {
+    #maskEditorContainer {
       display: none;
       background: #0f172a;
       border: 1px solid #334155;
@@ -221,7 +221,7 @@
       <button class="btn-small btn-clear" onclick="clearMask()">Clear</button>
       <button class="btn-small btn-remove-img" onclick="removeImage()">✕</button>
     </div>
-    <p style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">ছবির যে অংশটুকু পরিবর্তন করতে চান, আঙুল দিয়ে সেটুকু মার্ক করুন:</p>
+    <p style="font-size: 12px; color: #38bdf8; margin-bottom: 8px;">ছবির যতটুকু মার্ক করবেন, ঠিক ততটুকুই বদলাবে (বাকি অংশ অক্ষত থাকবে):</p>
     <div class="canvas-wrapper">
       <img id="baseImage" alt="Selected Image" />
       <canvas id="maskCanvas"></canvas>
@@ -243,7 +243,7 @@
     <p id="videoModeHint" style="font-size: 12px; color: #94a3b8;">নিচের বক্সে কমান্ড লিখে 'Generate Video' বাটনে চাপ দিন।</p>
   </div>
 
-  <textarea id="prompt" rows="3" placeholder="তোমার কমান্ড বা বর্ণনা এখানে লেখো..."></textarea>
+  <textarea id="prompt" rows="3" placeholder="মার্ক করা অংশে কী পরিবর্তন করতে চান তা এখানে লিখুন..."></textarea>
 
   <button class="btn-generate" id="mainActionBtn" onclick="executeGeneration()">
     🚀 Generate Filterless Image
@@ -379,6 +379,7 @@
     }
   }
 
+  // সাদা অংশ = শুধু এইটুকুই এডিট/পরিবর্তন হবে, কালো অংশ = হুবহু আগের মতোই থাকবে
   function getBinaryMaskBase64() {
     const tempCanvas = document.createElement('canvas');
     tempCanvas.width = baseImage.naturalWidth;
@@ -427,11 +428,12 @@
     try {
       if (currentMode === 'image') {
         statusEl.innerText = originalImageBase64
-          ? "মার্ক করা অংশ পরিবর্তন হচ্ছে, অপেক্ষা করুন..."
+          ? "ছবির বাকি অংশ ঠিক রেখে শুধু মার্ক করা জায়গা পরিবর্তন হচ্ছে..."
           : "ছবি তৈরি হচ্ছে, কয়েক সেকেন্ড অপেক্ষা করুন...";
 
         const payload = { prompt: prompt };
         if (originalImageBase64) {
+          payload.action = "inpaint_edit"; // শুধু মার্ক করা অংশ পরিবর্তনের নির্দেশ
           payload.image = originalImageBase64;
           payload.mask = getBinaryMaskBase64();
         }
@@ -481,7 +483,7 @@
       }
     } catch (err) {
       placeholderText.style.display = "block";
-      statusEl.innerText = "এরর হয়েছে! Colab চালু আছে কি না এবং ব্যাকএন্ডে এই রাউটগুলো যুক্ত আছে কি না দেখুন।";
+      statusEl.innerText = "এরর হয়েছে! Colab চালু আছে কি না এবং ব্যাকএন্ডে ইনপেইন্টিং কোড যুক্ত আছে কি না দেখুন।";
     }
   }
 
