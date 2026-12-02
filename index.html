@@ -2306,6 +2306,147 @@ setInterval(function() {
     
     
 </script>
+  <!-- SATYEXA ZERO-MAINTENANCE MASTER CONTROL VAULT -->
+<div id="satyexa-vault-btn" onclick="document.getElementById('satyexa-vault-modal').style.display='flex'" style="position:fixed;bottom:85px;right:15px;z-index:99999;background:linear-gradient(135deg,#0f172a,#1e293b);color:#38bdf8;border:1px solid #38bdf8;padding:8px 12px;border-radius:50px;font-size:12px;font-weight:bold;cursor:pointer;box-shadow:0 4px 15px rgba(0,0,0,0.6);">
+  ⚙️ API & Server Vault
+</div>
+
+<div id="satyexa-vault-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:100000;align-items:center;justify-content:center;padding:15px;">
+  <div style="background:#0f172a;border:1px solid #334155;border-radius:16px;width:100%;max-width:450px;max-height:85vh;overflow-y:auto;padding:20px;color:#f8fafc;font-family:sans-serif;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 style="margin:0;color:#38bdf8;font-size:16px;">🛡️ Master API & Server Vault</h3>
+      <button onclick="document.getElementById('satyexa-vault-modal').style.display='none'" style="background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;">✖</button>
+    </div>
+    <p style="font-size:11px;color:#94a3b8;margin-bottom:14px;">এখানে যেকোনো Key বা লিংক সেভ করলে আর কখনো কোড বা GitHub এডিট করতে হবে না।</p>
+
+    <label style="font-size:12px;color:#38bdf8;font-weight:bold;">1. Permanent Colab / Kaggle GPU URL:</label>
+    <input id="v-colab" type="text" placeholder="https://ngrok-free.dev" style="width:100%;padding:8px;margin:4px 0 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+
+    <label style="font-size:12px;color:#a78bfa;font-weight:bold;">2. Hugging Face Token (HF_TOKEN):</label>
+    <input id="v-hf" type="password" placeholder="hf_xxxxxxxx..." style="width:100%;padding:8px;margin:4px 0 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+
+    <label style="font-size:12px;color:#34d399;font-weight:bold;">3. Cloudflare API Token & Account ID:</label>
+    <input id="v-cf-token" type="password" placeholder="Cloudflare API Token" style="width:100%;padding:8px;margin:4px 0 6px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+    <input id="v-cf-id" type="text" placeholder="Cloudflare Account ID" style="width:100%;padding:8px;margin:0 0 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+
+    <label style="font-size:12px;color:#fbbf24;font-weight:bold;">4. Airforce / OpenRouter / Featherless Keys (Optional):</label>
+    <input id="v-af" type="password" placeholder="Airforce API Key" style="width:100%;padding:8px;margin:4px 0 6px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+    <input id="v-or" type="password" placeholder="OpenRouter API Key (sk-or-...)" style="width:100%;padding:8px;margin:0 0 6px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+    <input id="v-fl" type="password" placeholder="Featherless API Key" style="width:100%;padding:8px;margin:0 0 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+
+    <label style="font-size:12px;color:#f472b6;font-weight:bold;">5. Custom Uncensored Model ID (নতুন মডেল এলে নাম লিখুন):</label>
+    <input id="v-custom-img" type="text" placeholder="e.g. black-forest-labs/FLUX.1-dev" style="width:100%;padding:8px;margin:4px 0 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+
+    <label style="font-size:12px;color:#94a3b8;font-weight:bold;">6. Custom Inference Endpoint URL (Optional):</label>
+    <input id="v-custom-ep" type="text" placeholder="https://huggingface.co" style="width:100%;padding:8px;margin:4px 0 14px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;box-sizing:border-box;">
+
+    <button onclick="saveSatyexaVault()" style="width:100%;padding:10px;background:linear-gradient(90deg,#0284c7,#7c3aed);color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:14px;">💾 Save Permanently</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const DEFAULT_COLAB = 'https://ngrok-free.dev';
+  window.getSatyexaVault = function() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('satyexa_master_vault') || '{}');
+      if (!saved.colabUrl) saved.colabUrl = DEFAULT_COLAB;
+      return saved;
+    } catch { return { colabUrl: DEFAULT_COLAB }; }
+  };
+
+  window.saveSatyexaVault = function() {
+    const data = {
+      colabUrl: document.getElementById('v-colab').value.trim().replace(/\/$/, '') || DEFAULT_COLAB,
+      hfToken: document.getElementById('v-hf').value.trim(),
+      cfToken: document.getElementById('v-cf-token').value.trim(),
+      cfAccountId: document.getElementById('v-cf-id').value.trim(),
+      airforceKey: document.getElementById('v-af').value.trim(),
+      openrouterKey: document.getElementById('v-or').value.trim(),
+      featherlessKey: document.getElementById('v-fl').value.trim(),
+      customImageModel: document.getElementById('v-custom-img').value.trim(),
+      customEndpoint: document.getElementById('v-custom-ep').value.trim()
+    };
+    localStorage.setItem('satyexa_master_vault', JSON.stringify(data));
+    const colabInput = document.getElementById('fl-colab-url');
+    if (colabInput) colabInput.value = data.colabUrl;
+    alert('✅ সব API Key ও স্থায়ী সার্ভার লিংক ব্রাউজারে সেভ হয়েছে!');
+    document.getElementById('satyexa-vault-modal').style.display = 'none';
+  };
+
+  setTimeout(() => {
+    const v = window.getSatyexaVault();
+    if (document.getElementById('v-colab')) document.getElementById('v-colab').value = v.colabUrl || DEFAULT_COLAB;
+    if (document.getElementById('v-hf')) document.getElementById('v-hf').value = v.hfToken || '';
+    if (document.getElementById('v-cf-token')) document.getElementById('v-cf-token').value = v.cfToken || '';
+    if (document.getElementById('v-cf-id')) document.getElementById('v-cf-id').value = v.cfAccountId || '';
+    if (document.getElementById('v-af')) document.getElementById('v-af').value = v.airforceKey || '';
+    if (document.getElementById('v-or')) document.getElementById('v-or').value = v.openrouterKey || '';
+    if (document.getElementById('v-fl')) document.getElementById('v-fl').value = v.featherlessKey || '';
+    if (document.getElementById('v-custom-img')) document.getElementById('v-custom-img').value = v.customImageModel || '';
+    if (document.getElementById('v-custom-ep')) document.getElementById('v-custom-ep').value = v.customEndpoint || '';
+    const colabInput = document.getElementById('fl-colab-url');
+    if (colabInput && !colabInput.value) colabInput.value = v.colabUrl || DEFAULT_COLAB;
+  }, 1000);
+
+  const origFetch = window.fetch;
+  window.fetch = async function(url, options = {}) {
+    if (typeof url === 'string' && url.includes('/api/chat') && options.method === 'POST' && options.body) {
+      try {
+        const parsed = JSON.parse(options.body);
+        parsed.userVault = window.getSatyexaVault();
+        options.body = JSON.stringify(parsed);
+      } catch {}
+    }
+    return origFetch(url, options);
+  };
+
+  window._runFilterlessCreator = async function() {
+    const p = document.getElementById('fl-prompt-in').value.trim();
+    const vault = window.getSatyexaVault();
+    const colabUrl = (document.getElementById('fl-colab-url')?.value.trim() || vault.colabUrl || '').replace(/\/$/, '');
+    if (!p) return alert('Write your prompt first!');
+    const btn = document.getElementById('fl-gen-btn'), out = document.getElementById('fl-output-box');
+    btn.disabled = true; btn.innerText = '⏳ Processing...';
+
+    let colabSuccess = false;
+    if (colabUrl) {
+      try {
+        if (window._flMode === 'image') {
+          out.innerHTML = `<p style="color:#38bdf8;">🚀 প্রাইভেট GPU সার্ভারে কানেক্ট হচ্ছে...</p>`;
+          const payload = { prompt: p };
+          if (window._flBase64Img) {
+            payload.action = 'inpaint_edit';
+            payload.image = window._flBase64Img;
+            payload.mask = getFlBinaryMask();
+          }
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 8000);
+          const r = await origFetch(`${colabUrl}/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+            body: JSON.stringify(payload),
+            signal: ctrl.signal
+          });
+          clearTimeout(tid);
+          if (r.ok) {
+            const d = await r.json();
+            if (d.image) {
+              out.innerHTML = `<img src="${d.image}" style="max-width:100%;border-radius:10px;"><br><a href="${d.image}" download="satyexa-private.png" style="background:#10b981;color:#000;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Image</a>`;
+              colabSuccess = true;
+            }
+          }
+        } else {
+          out.innerHTML = `<p style="color:#c084fc;">🎬 প্রাইভেট GPU-তে ভিডিও চেক হচ্ছে...</p>`;
+          const vPayload = { prompt: p, mode: window._flMode };
+          if (window._flMode === 'img2vid') {
+            const vf = document.getElementById('fl-vid-file').files[0];
+            if (!vf) throw new Error('Image to Video-এর জন্য একটি ছবি সিলেক্ট করুন!');
+            vPayload.image = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.readAsDataURL(vf); });
+          }
+          const r = await origFetch(`${colabUrl}/generate-video`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
   
   
 </body>
