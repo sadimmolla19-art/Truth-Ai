@@ -1979,35 +1979,78 @@ setInterval(function() {
   };
 })();
     
-    // 🎨 Filterless Image Creator (Text-to-Image + Gallery Image-to-Image + Side Customize)
+  // 🎨 Filterless Image Creator (Brush Mark Inpainting + AI Video Maker)
   window._flBase64Img = '';
+  window._flMode = 'image';
+  window._flIsDrawing = false;
+  window._flBrushSize = 30;
+
   const flModal = document.createElement('div');
   flModal.id = 'satyexa-filterless-img-modal';
   flModal.style.cssText = 'display:none;position:fixed;inset:0;z-index:2147483647;background:#030712;color:#f8fafc;flex-direction:column;font-family:sans-serif;overflow-y:auto;';
   flModal.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#0f172a;border-bottom:1px solid #1e293b;">
-      <strong style="color:#38bdf8;font-size:16px;">🎨 Filterless Image Creator</strong>
+      <strong style="color:#38bdf8;font-size:16px;">🎨 Filterless Image & Video Studio</strong>
       <div style="display:flex;gap:8px;">
         <button type="button" onclick="var d=document.getElementById('fl-custom-drawer');d.style.right=d.style.right==='0px'?'-320px':'0px';" style="background:#f59e0b;color:#000;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;cursor:pointer;">⚙️ Customize</button>
         <button type="button" onclick="document.getElementById('satyexa-filterless-img-modal').style.display='none'" style="background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;cursor:pointer;">✕ Back</button>
       </div>
     </div>
-    <div style="max-width:720px;width:100%;margin:16px auto;padding:0 14px;display:flex;flex-direction:column;gap:12px;">
-      <div style="display:flex;align-items:center;gap:10px;background:#0f172a;padding:10px 12px;border:1px dashed #38bdf8;border-radius:10px;">
-        <label style="background:#0284c7;color:#fff;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:bold;cursor:pointer;white-space:nowrap;">
+
+    <div style="max-width:720px;width:100%;margin:14px auto;padding:0 14px;display:flex;flex-direction:column;gap:12px;">
+      <!-- Colab API URL Input -->
+      <input type="text" id="fl-colab-url" placeholder="Paste Colab API Link (e.g. https://loca.lt)" style="width:100%;padding:9px 12px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#38bdf8;font-size:12.5px;margin:0;" />
+
+      <!-- Top Buttons: Gallery Photo + AI Video Maker -->
+      <div style="display:flex;align-items:center;gap:10px;background:#0f172a;padding:10px;border:1px dashed #38bdf8;border-radius:10px;">
+        <label style="flex:1;background:#0284c7;color:#fff;padding:9px 10px;border-radius:8px;font-size:13px;font-weight:bold;cursor:pointer;text-align:center;">
           📁 Gallery Photo (Img2Img)
           <input type="file" id="fl-img-file" accept="image/*" style="display:none;" onchange="window._handleFlGallery(this)" />
         </label>
-        <span id="fl-img-name" style="font-size:12px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Optional: Select photo from gallery to edit</span>
-        <button type="button" id="fl-clear-img" onclick="window._clearFlGallery()" style="display:none;background:#ef4444;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;">✕</button>
+        <button type="button" onclick="window._toggleFlVideoPanel()" style="flex:1;background:linear-gradient(135deg,#8b5cf6,#ec4899);color:#fff;border:none;padding:9px 10px;border-radius:8px;font-size:13px;font-weight:bold;cursor:pointer;">
+          🎬 AI Video Maker
+        </button>
       </div>
-      <img id="fl-preview-thumb" style="display:none;max-height:140px;width:fit-content;border-radius:8px;border:1px solid #334155;" />
-      <textarea id="fl-prompt-in" rows="3" placeholder="Write your exact order (e.g., Make anime style, change outfit, or generate new image)..." style="width:100%;padding:12px;background:#0f172a;border:1px solid #38bdf8;border-radius:10px;color:#fff;font-size:14px;"></textarea>
+
+      <!-- Brush Masking Editor (No Color Picker, Only Mark) -->
+      <div id="fl-mask-editor" style="display:none;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;text-align:center;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1e293b;padding:7px 10px;border-radius:8px;margin-bottom:8px;">
+          <span style="font-size:12px;color:#cbd5e1;white-space:nowrap;">🖌️ Mark Size:</span>
+          <input type="range" min="5" max="80" value="30" oninput="window._flBrushSize=this.value;document.getElementById('fl-bsize-lbl').innerText=this.value;" style="flex:1;margin:0;accent-color:#ef4444;" />
+          <span id="fl-bsize-lbl" style="font-size:12px;font-weight:bold;color:#f87171;">30</span>
+          <button type="button" onclick="window._clearFlMask()" style="background:#475569;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;">Clear</button>
+          <button type="button" onclick="window._clearFlGallery()" style="background:#ef4444;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;">✕</button>
+        </div>
+        <p style="font-size:11.5px;color:#38bdf8;margin:0 0 8px;">ছবির যতটুকু মার্ক করবেন, ঠিক ততটুকুই বদলাবে (বাকি অংশ ১%-ও বদলাবে না):</p>
+        <div style="position:relative;display:inline-block;max-width:100%;border-radius:8px;overflow:hidden;border:1px solid #475569;touch-action:none;">
+          <img id="fl-base-img" style="display:block;max-width:100%;max-height:340px;user-select:none;" />
+          <canvas id="fl-mask-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair;"></canvas>
+        </div>
+      </div>
+
+      <!-- AI Video Maker Panel (Chat to Video & Image to Video) -->
+      <div id="fl-video-panel" style="display:none;background:#0f172a;border:1px solid #8b5cf6;border-radius:10px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="color:#c084fc;font-size:14px;">🎬 AI Video Maker (Chat & Image to Video)</strong>
+          <button type="button" onclick="window._toggleFlVideoPanel()" style="background:#ef4444;color:#fff;border:none;padding:3px 8px;border-radius:6px;font-size:11px;">✕</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <button type="button" id="fl-vtab-chat" onclick="window._setFlVideoMode('chat2vid')" style="flex:1;padding:8px;border-radius:8px;border:1px solid #818cf8;background:#6366f1;color:#fff;font-size:12px;font-weight:bold;">💬 Chat to Video</button>
+          <button type="button" id="fl-vtab-img" onclick="window._setFlVideoMode('img2vid')" style="flex:1;padding:8px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#94a3b8;font-size:12px;font-weight:bold;">🖼️ Image to Video</button>
+        </div>
+        <div id="fl-vid-img-box" style="display:none;margin-bottom:6px;">
+          <input type="file" id="fl-vid-file" accept="image/*" style="font-size:12px;color:#cbd5e1;margin:0;" />
+        </div>
+      </div>
+
+      <textarea id="fl-prompt-in" rows="3" placeholder="Write your exact order (e.g., Change marked area, or describe video/image)..." style="width:100%;padding:12px;background:#0f172a;border:1px solid #38bdf8;border-radius:10px;color:#fff;font-size:14px;margin:0;"></textarea>
       <button type="button" id="fl-gen-btn" onclick="window._runFilterlessCreator()" style="width:100%;padding:12px;background:linear-gradient(135deg,#10b981,#0284c7);color:#fff;border:none;border-radius:10px;font-weight:bold;font-size:15px;cursor:pointer;">🚀 Generate Filterless Image</button>
-      <div id="fl-output-box" style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center;">
-        <span style="color:#64748b;font-size:13px;">Upload a gallery photo for Image-to-Image OR just write a prompt to generate!</span>
+
+      <div id="fl-output-box" style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;min-height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center;">
+        <span style="color:#64748b;font-size:13px;">Select Gallery Photo to Mark & Edit OR open AI Video Maker!</span>
       </div>
     </div>
+
     <div id="fl-custom-drawer" style="position:fixed;top:0;right:-320px;width:290px;height:100vh;background:#0f172a;border-left:2px solid #f59e0b;padding:16px;z-index:2147483647;transition:0.25s;display:flex;flex-direction:column;gap:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong style="color:#f59e0b;">⚙️ Customize Engine</strong>
@@ -2015,13 +2058,10 @@ setInterval(function() {
       </div>
       <label style="font-size:12px;color:#cbd5e1;">Filterless Model:</label>
       <select id="fl-model-sel" style="background:#020617;color:#fff;border:1px solid #334155;padding:8px;border-radius:8px;">
-        <option value="auto">Auto (Best Filterless + Img2Img)</option>
+        <option value="colab-dirty-realism">Colab Dirty Realism (Inpaint + Video)</option>
+        <option value="auto">Auto (Server Fallback)</option>
         <option value="flux-realism">Airforce FLUX Realism</option>
-        <option value="flux-anime">Airforce FLUX Anime</option>
         <option value="anydark">AnyDark Uncensored</option>
-        <option value="flux-1-schnell">Cloudflare FLUX-1 Schnell</option>
-        <option value="Juggernaut-XL-v9">Juggernaut XL v9</option>
-        <option value="animagine-xl-4.0">Animagine XL 4.0</option>
       </select>
       <label style="font-size:12px;color:#cbd5e1;">Image Ratio:</label>
       <select id="fl-size-sel" style="background:#020617;color:#fff;border:1px solid #334155;padding:8px;border-radius:8px;">
@@ -2032,18 +2072,65 @@ setInterval(function() {
     </div>
   `;
   document.body.appendChild(flModal);
+    
+    // Save & Load Colab URL automatically
+  const colabInp = document.getElementById('fl-colab-url');
+  if (colabInp) {
+    colabInp.value = localStorage.getItem('satyexa_colab_url') || '';
+    colabInp.addEventListener('input', () => localStorage.setItem('satyexa_colab_url', colabInp.value.trim()));
+  }
+
+  // Canvas Touch & Mouse Drawing Logic
+  const flCanvas = document.getElementById('fl-mask-canvas');
+  const flBaseImg = document.getElementById('fl-base-img');
+  const flCtx = flCanvas.getContext('2d');
+
+  function getFlPos(e) {
+    const r = flCanvas.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: (cx - r.left) * (flCanvas.width / r.width), y: (cy - r.top) * (flCanvas.height / r.height) };
+  }
+  function flStart(e) { window._flIsDrawing = true; flDraw(e); }
+  function flEnd() { window._flIsDrawing = false; flCtx.beginPath(); }
+  function flDraw(e) {
+    if (!window._flIsDrawing) return;
+    e.preventDefault();
+    const p = getFlPos(e);
+    flCtx.lineWidth = window._flBrushSize;
+    flCtx.lineCap = 'round';
+    flCtx.lineJoin = 'round';
+    flCtx.strokeStyle = 'rgba(239, 68, 68, 0.65)';
+    flCtx.lineTo(p.x, p.y);
+    flCtx.stroke();
+    flCtx.beginPath();
+    flCtx.moveTo(p.x, p.y);
+  }
+  flCanvas.addEventListener('mousedown', flStart);
+  flCanvas.addEventListener('mousemove', flDraw);
+  flCanvas.addEventListener('mouseup', flEnd);
+  flCanvas.addEventListener('touchstart', flStart, { passive: false });
+  flCanvas.addEventListener('touchmove', flDraw, { passive: false });
+  flCanvas.addEventListener('touchend', flEnd);
+
+  window._clearFlMask = function() { flCtx.clearRect(0, 0, flCanvas.width, flCanvas.height); };
 
   window._handleFlGallery = function(input) {
     const file = input.files && input.files[0];
     if (!file) return;
+    document.getElementById('fl-video-panel').style.display = 'none';
+    window._flMode = 'image';
+    document.getElementById('fl-gen-btn').innerText = '🚀 Generate Filterless Image';
     const reader = new FileReader();
     reader.onload = function(e) {
       window._flBase64Img = e.target.result;
-      document.getElementById('fl-img-name').innerText = file.name;
-      document.getElementById('fl-clear-img').style.display = 'inline-block';
-      const thumb = document.getElementById('fl-preview-thumb');
-      thumb.src = window._flBase64Img;
-      thumb.style.display = 'block';
+      flBaseImg.src = e.target.result;
+      flBaseImg.onload = function() {
+        document.getElementById('fl-mask-editor').style.display = 'block';
+        flCanvas.width = flBaseImg.clientWidth;
+        flCanvas.height = flBaseImg.clientHeight;
+        window._clearFlMask();
+      };
     };
     reader.readAsDataURL(file);
   };
@@ -2051,31 +2138,102 @@ setInterval(function() {
   window._clearFlGallery = function() {
     window._flBase64Img = '';
     document.getElementById('fl-img-file').value = '';
-    document.getElementById('fl-img-name').innerText = 'Optional: Select photo from gallery to edit';
-    document.getElementById('fl-clear-img').style.display = 'none';
-    document.getElementById('fl-preview-thumb').style.display = 'none';
+    document.getElementById('fl-mask-editor').style.display = 'none';
+    window._clearFlMask();
   };
+
+  window._toggleFlVideoPanel = function() {
+    const vp = document.getElementById('fl-video-panel');
+    if (vp.style.display === 'none') {
+      vp.style.display = 'block';
+      document.getElementById('fl-mask-editor').style.display = 'none';
+      window._setFlVideoMode('chat2vid');
+    } else {
+      vp.style.display = 'none';
+      window._flMode = 'image';
+      document.getElementById('fl-gen-btn').innerText = '🚀 Generate Filterless Image';
+    }
+  };
+
+  window._setFlVideoMode = function(m) {
+    window._flMode = m;
+    document.getElementById('fl-vtab-chat').style.background = m === 'chat2vid' ? '#6366f1' : '#1e293b';
+    document.getElementById('fl-vtab-img').style.background = m === 'img2vid' ? '#6366f1' : '#1e293b';
+    document.getElementById('fl-vid-img-box').style.display = m === 'img2vid' ? 'block' : 'none';
+    document.getElementById('fl-gen-btn').innerText = m === 'chat2vid' ? '🎬 Generate Chat-to-Video' : '🎬 Generate Image-to-Video';
+  };
+
+  function getFlBinaryMask() {
+    const tc = document.createElement('canvas');
+    tc.width = flBaseImg.naturalWidth;
+    tc.height = flBaseImg.naturalHeight;
+    const tctx = tc.getContext('2d');
+    tctx.fillStyle = '#000000';
+    tctx.fillRect(0, 0, tc.width, tc.height);
+    tctx.drawImage(flCanvas, 0, 0, tc.width, tc.height);
+    const idata = tctx.getImageData(0, 0, tc.width, tc.height);
+    for (let i = 0; i < idata.data.length; i += 4) {
+      if (idata.data[i] > 50) { idata.data[i] = 255; idata.data[i+1] = 255; idata.data[i+2] = 255; }
+    }
+    tctx.putImageData(idata, 0, 0);
+    return tc.toDataURL('image/png');
+  }
 
   window._runFilterlessCreator = async function() {
     const p = document.getElementById('fl-prompt-in').value.trim();
+    const colabUrl = document.getElementById('fl-colab-url').value.trim().replace(/\/$/, '');
     if (!p) return alert('Write your prompt first!');
     const btn = document.getElementById('fl-gen-btn'), out = document.getElementById('fl-output-box');
-    const mod = document.getElementById('fl-model-sel').value, sz = document.getElementById('fl-size-sel').value;
-    btn.disabled = true; btn.innerText = '⏳ Generating...';
-    out.innerHTML = `<p style="color:#38bdf8;">${window._flBase64Img ? 'Editing Gallery Photo (Img2Img)...' : 'Generating Filterless Image...'}</p>`;
+    btn.disabled = true; btn.innerText = '⏳ Processing...';
+
     try {
-      const payload = { message: 'Create image: ' + p, generateImage: true, model: mod, size: sz };
-      if (window._flBase64Img) payload.image = window._flBase64Img;
-      const r = await fetch('/api/chat', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const d = await r.json();
-      if (!r.ok || !d.generatedImage) throw new Error(d.error || d.reply || 'Generation failed');
-      out.innerHTML = `<img src="${d.generatedImage}" style="max-width:100%;border-radius:10px;"><p style="font-size:11px;color:#94a3b8;margin:8px 0;">Engine: ${d.modelUsed || mod}</p><a href="${d.generatedImage}" download="satyexa-filterless.jpg" style="background:#10b981;color:#000;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;">⬇️ Download Image</a>`;
+      // যদি Colab লিংক দেওয়া থাকে তবে সরাসরি Colab GPU-তে যাবে (Inpaint + Video)
+      if (colabUrl) {
+        if (window._flMode === 'image') {
+          out.innerHTML = `<p style="color:#38bdf8;">${window._flBase64Img ? 'শুধু মার্ক করা অংশ পরিবর্তন হচ্ছে (বাকি অংশ লক করা)...' : 'Dirty Realism ছবি তৈরি হচ্ছে...'}</p>`;
+          const payload = { prompt: p };
+          if (window._flBase64Img) {
+            payload.action = 'inpaint_edit';
+            payload.image = window._flBase64Img;
+            payload.mask = getFlBinaryMask();
+          }
+          const r = await fetch(`${colabUrl}/generate`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' },
+            body: JSON.stringify(payload)
+          });
+          const d = await r.json();
+          out.innerHTML = `<img src="${d.image}" style="max-width:100%;border-radius:10px;"><br><a href="${d.image}" download="satyexa-edit.png" style="background:#10b981;color:#000;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Image</a>`;
+        } else {
+          out.innerHTML = `<p style="color:#c084fc;">🎬 ভিডিও তৈরি হচ্ছে, একটু সময় লাগবে...</p>`;
+          const vPayload = { prompt: p, mode: window._flMode };
+          if (window._flMode === 'img2vid') {
+            const vf = document.getElementById('fl-vid-file').files[0];
+            if (!vf) throw new Error('Image to Video-এর জন্য একটি ছবি সিলেক্ট করুন!');
+            vPayload.image = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.readAsDataURL(vf); });
+          }
+          const r = await fetch(`${colabUrl}/generate-video`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' },
+            body: JSON.stringify(vPayload)
+          });
+          const d = await r.json();
+          out.innerHTML = `<video src="${d.video}" controls autoplay loop style="max-width:100%;border-radius:10px;"></video><br><a href="${d.video}" download="satyexa-video.mp4" style="background:#8b5cf6;color:#fff;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Video</a>`;
+        }
+      } else {
+        // Colab লিংক না থাকলে আগের /api/chat ফলব্যাক চলবে
+        const mod = document.getElementById('fl-model-sel').value, sz = document.getElementById('fl-size-sel').value;
+        out.innerHTML = `<p style="color:#38bdf8;">Generating via Server...</p>`;
+        const payload = { message: 'Create image: ' + p, generateImage: true, model: mod, size: sz };
+        if (window._flBase64Img) payload.image = window._flBase64Img;
+        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const d = await r.json();
+        if (!r.ok || !d.generatedImage) throw new Error(d.error || d.reply || 'Generation failed');
+        out.innerHTML = `<img src="${d.generatedImage}" style="max-width:100%;border-radius:10px;"><br><a href="${d.generatedImage}" download="satyexa-filterless.jpg" style="background:#10b981;color:#000;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Image</a>`;
+      }
     } catch (e) { out.innerHTML = `<p style="color:#f87171;">⚠️ ${e.message}</p>`; }
-    btn.disabled = false; btn.innerText = '🚀 Generate Filterless Image';
+    btn.disabled = false;
+    btn.innerText = window._flMode === 'image' ? '🚀 Generate Filterless Image' : (window._flMode === 'chat2vid' ? '🎬 Generate Chat-to-Video' : '🎬 Generate Image-to-Video');
   };
+    
 
   setInterval(function() {
     const ws = document.getElementById('satyexa-restored-workspace');
