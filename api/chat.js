@@ -233,6 +233,21 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
           'SG161222/RealVisXL_V4.0',
           'stabilityai/stable-diffusion-3.5-large-turbo',
           'stabilityai/stable-diffusion-xl-base-1.0',
+                  'PlaygroundAI/playground-v2.5-1024px-aesthetic',
+          'ByteDance/SDXL-Lightning'
+        ];
+
+    for (const model of hfModels) {
+      try {
+        const r = await fetchWithTimeout(hfRouterBase + model, {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + hfToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inputs: cleanPrompt })
+        }, 15000);
+        if (r.ok) {
+          const buf = await r.arrayBuffer();
+          if (buf.byteLength > 2000) return { imageUrl: 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64'), engine: 'HF-IMAGE (' + model.split('/').pop() + ')' };
+          
                 } else {
           debugErrors.push(`HF-${model.split('/').pop()}:${r.status}`);
           if (r.status === 401 || r.status === 403) break;
