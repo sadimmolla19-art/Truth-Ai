@@ -2220,7 +2220,6 @@ setInterval(function() {
     return tc.toDataURL('image/png');
     }
     
-
   window._runFilterlessCreator = async function() {
     const p = document.getElementById('fl-prompt-in').value.trim();
     const colabUrl = document.getElementById('fl-colab-url').value.trim().replace(/\/$/, '');
@@ -2229,10 +2228,10 @@ setInterval(function() {
     btn.disabled = true; btn.innerText = '⏳ Processing...';
 
     try {
-      // যদি Colab লিংক দেওয়া থাকে তবে সরাসরি Colab GPU-তে যাবে (Inpaint + Video)
+      // ১. যদি Colab / Kaggle লিংক দেওয়া থাকে তবে সরাসরি সেখানে যাবে
       if (colabUrl) {
         if (window._flMode === 'image') {
-          out.innerHTML = `<p style="color:#38bdf8;">${window._flBase64Img ? 'শুধু মার্ক করা অংশ পরিবর্তন হচ্ছে (বাকি অংশ লক করা)...' : 'Dirty Realism ছবি তৈরি হচ্ছে...'}</p>`;
+          out.innerHTML = `<p style="color:#38bdf8;">${window._flBase64Img ? 'শুধু মার্ক করা অংশ পরিবর্তন হচ্ছে...' : 'Colab-এ ছবি তৈরি হচ্ছে...'}</p>`;
           const payload = { prompt: p };
           if (window._flBase64Img) {
             payload.action = 'inpaint_edit';
@@ -2246,7 +2245,7 @@ setInterval(function() {
           const d = await r.json();
           out.innerHTML = `<img src="${d.image}" style="max-width:100%;border-radius:10px;"><br><a href="${d.image}" download="satyexa-edit.png" style="background:#10b981;color:#000;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Image</a>`;
         } else {
-          out.innerHTML = `<p style="color:#c084fc;">🎬 ভিডিও তৈরি হচ্ছে, একটু সময় লাগবে...</p>`;
+          out.innerHTML = `<p style="color:#c084fc;">🎬 Colab-এ ভিডিও তৈরি হচ্ছে, একটু সময় লাগবে...</p>`;
           const vPayload = { prompt: p, mode: window._flMode };
           if (window._flMode === 'img2vid') {
             const vf = document.getElementById('fl-vid-file').files[0];
@@ -2261,20 +2260,39 @@ setInterval(function() {
           out.innerHTML = `<video src="${d.video}" controls autoplay loop style="max-width:100%;border-radius:10px;"></video><br><a href="${d.video}" download="satyexa-video.mp4" style="background:#8b5cf6;color:#fff;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Video</a>`;
         }
       } else {
-        // Colab লিংক না থাকলে আগের /api/chat ফলব্যাক চলবে
+        // ২. Colab লিংক না থাকলে আপনার আপডেট করা api/chat.js-এ Image, Mask এবং Video পাঠাবে
         const mod = document.getElementById('fl-model-sel').value, sz = document.getElementById('fl-size-sel').value;
-        out.innerHTML = `<p style="color:#38bdf8;">Generating via Server...</p>`;
-        const payload = { message: 'Create image: ' + p, generateImage: true, model: mod, size: sz };
-        if (window._flBase64Img) payload.image = window._flBase64Img;
-        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        const d = await r.json();
-        if (!r.ok || !d.generatedImage) throw new Error(d.error || d.reply || 'Generation failed');
-        out.innerHTML = `<img src="${d.generatedImage}" style="max-width:100%;border-radius:10px;"><br><a href="${d.generatedImage}" download="satyexa-filterless.jpg" style="background:#10b981;color:#000;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Image</a>`;
+        
+        if (window._flMode === 'image') {
+          out.innerHTML = `<p style="color:#38bdf8;">${window._flBase64Img ? '⏳ শুধু মার্ক করা অংশ এডিট হচ্ছে...' : '⏳ ছবি তৈরি হচ্ছে...'}</p>`;
+          const payload = { message: 'Create image: ' + p, generateImage: true, model: mod, size: sz };
+          if (window._flBase64Img) {
+            payload.image = window._flBase64Img;
+            payload.mask = getFlBinaryMask();
+          }
+          const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          const d = await r.json();
+          if (!r.ok || !d.generatedImage) throw new Error(d.error || d.reply || 'Generation failed');
+          out.innerHTML = `<img src="${d.generatedImage}" style="max-width:100%;border-radius:10px;"><br><a href="${d.generatedImage}" download="satyexa-filterless.jpg" style="background:#10b981;color:#000;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Image</a>`;
+        } else {
+          out.innerHTML = `<p style="color:#c084fc;">🎬 সার্ভারে AI ভিডিও তৈরি হচ্ছে (২০-৪০ সেকেন্ড লাগতে পারে)...</p>`;
+          const vPayload = { message: p, generateVideo: true, videoMode: window._flMode };
+          if (window._flMode === 'img2vid') {
+            const vf = document.getElementById('fl-vid-file').files[0];
+            if (!vf) throw new Error('Image to Video-এর জন্য একটি ছবি সিলেক্ট করুন!');
+            vPayload.image = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.readAsDataURL(vf); });
+          }
+          const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(vPayload) });
+          const d = await r.json();
+          if (!r.ok || !d.generatedVideo) throw new Error(d.error || d.reply || 'Video generation failed');
+          out.innerHTML = `<video src="${d.generatedVideo}" controls autoplay loop style="max-width:100%;border-radius:10px;"></video><br><a href="${d.generatedVideo}" download="satyexa-video.mp4" style="background:#8b5cf6;color:#fff;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:13px;display:inline-block;margin-top:8px;">⬇️ Download Video</a>`;
+        }
       }
     } catch (e) { out.innerHTML = `<p style="color:#f87171;">⚠️ ${e.message}</p>`; }
     btn.disabled = false;
     btn.innerText = window._flMode === 'image' ? '🚀 Generate Filterless Image' : (window._flMode === 'chat2vid' ? '🎬 Generate Chat-to-Video' : '🎬 Generate Image-to-Video');
   };
+    
     
 
   setInterval(function() {
