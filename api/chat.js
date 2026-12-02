@@ -233,6 +233,55 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
           'SG161222/RealVisXL_V4.0',
           'stabilityai/stable-diffusion-3.5-large-turbo',
           'stabilityai/stable-diffusion-xl-base-1.0',
+                } else {
+          debugErrors.push(`HF-${model.split('/').pop()}:${r.status}`);
+          if (r.status === 401 || r.status === 403) break;
+        }
+      } catch (e) {
+        debugErrors.push(`HF:${e.message}`);
+      }
+    }
+  }
+
+  throw new Error('Image Error -> ' + (debugErrors.slice(0, 4).join(' | ') || 'Check API Keys in Vault or Vercel'));
+}
+
+async function generateUncensoredVideo(promptText, base64Img, hfToken, customConfig = {}) {
+  if (!hfToken) throw new Error('Video Error -> HF_TOKEN missing in Vault or Vercel');
+  const hfRouterBase = (customConfig.customEndpoint || ('https://router.' + 'huggingface.co/hf-inference/models/')).replace(/\/?$/, '/');
+  const videoModels = base64Img
+    ? ['stabilityai/stable-video-diffusion-img2vid-xt', 'Wan-AI/Wan2.1-I2V-14B-480P']
+    : ['Wan-AI/Wan2.1-T2V-14B', 'ali-vilab/text-to-video-ms-1.7b'];
+
+  let debugErrors = [];
+  for (const model of videoModels) {
+    try {
+      const cleanBase64 = base64Img ? base64Img.replace(/^data:image\/\w+;base64,/, '') : null;
+      const payload = cleanBase64
+        ? { inputs: cleanBase64, parameters: { prompt: promptText } }
+        : { inputs: promptText };
+
+      const r = await fetchWithTimeout(hfRouterBase + model, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + hfToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }, 55000);
+
+      if (r.ok) {
+        const buf = await r.arrayBuffer();
+        if (buf.byteLength > 5000) {
+          return { videoUrl: 'data:video/mp4;base64,' + Buffer.from(buf).toString('base64'), engine: 'HF-VIDEO (' + model.split('/').pop() + ')' };
+        }
+      } else {
+        debugErrors.push(`${model.split('/').pop()}:${r.status}`);
+      }
+    } catch (e) {
+      debugErrors.push(`${model.split('/').pop()}:${e.message}`);
+    }
+  }
+  throw new Error('Video Error -> ' + debugErrors.join(' | '));
+}
+
             module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
