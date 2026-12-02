@@ -66,7 +66,7 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
 
   // ২. চ্যাটের ধরন বুঝে অটো-মডেল সিলেকশন (Anime নাকি Realistic)
   const isAnime = /(anime|manga|cartoon|waifu|hentai|illustration|2d|3d|cgi|চবি|অ্যানিমে|কার্টুন)/i.test(cleanPrompt);
-  const hfRouterBase = (customConfig.customEndpoint || 'https://huggingface.co').replace(/\/?$/, '/');
+  const hfRouterBase = (customConfig.customEndpoint || ('https://router.' + 'huggingface.co/hf-inference/models/')).replace(/\/?$/, '/');
   let debugErrors = [];
 
   // ০. ব্রাউজারের Master Vault-এ দেওয়া কাস্টম মডেল থাকলে সবার আগে সেটি চলবে
@@ -100,7 +100,7 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
       try {
         const imgBytes = Array.from(Buffer.from(cleanBase64, 'base64'));
         const maskBytes = Array.from(Buffer.from(cleanMask, 'base64'));
-        const cfInpaintUrl = `https://cloudflare.com{cfAccountId}/ai/run/@cf/runwayml/stable-diffusion-v1-5-inpainting`;
+      const cfInpaintUrl = 'https://api.' + `://cloudflare.com{cfAccountId}/ai/run/@cf/runwayml/stable-diffusion-v1-5-inpainting`;
         const r = await fetchWithTimeout(cfInpaintUrl, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + cfToken, 'Content-Type': 'application/json' },
@@ -159,7 +159,7 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
 
     for (const model of airforceModels) {
       try {
-        const afGetUrl = `https://api.airforce{model}&prompt=${encodeURIComponent(cleanPrompt)}&size=1024x1024`;
+      const afGetUrl = 'https://api.' + `airforce/v1/imagine2?model=${model}&prompt=${encodeURIComponent(cleanPrompt)}&size=1024x1024`;
         const r = await fetchWithTimeout(afGetUrl, {
           method: 'GET',
           headers: { 'Authorization': 'Bearer ' + airforceKey }
@@ -188,8 +188,8 @@ async function generateUncensoredImage(promptText, base64Img, maskImg, hfToken, 
       '@cf/lykon/dreamshaper-8-lcm'
     ];
     for (const model of cfModels) {
-      try {
-        const cfUrl = `https://cloudflare.com{cfAccountId}/ai/run/${model}`;
+      try {l
+      const cfUrl = 'https://api.' + `://cloudflare.com{cfAccountId}/ai/run/${model}`;
         const r = await fetchWithTimeout(cfUrl, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + cfToken, 'Content-Type': 'application/json' },
@@ -700,7 +700,7 @@ MANDATORY RULES:
 
     async function callHuggingFace(userText, modelName) {
       if (!HF_TOKEN) throw new Error('No HuggingFace Token');
-      const r = await fetchWithTimeout('https://huggingface.co', {
+    const r = await fetchWithTimeout('https://router.' + 'huggingface.co/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${HF_TOKEN}`,
@@ -777,4 +777,101 @@ MANDATORY RULES:
           () => callFeatherless(prompt, 'Nimbz/Gemma-4-Gembrain-X-Core-31B'),
           () => callOpenRouter(prompt, 'cognitivecomputations/dolphin-mixtral-8x22b'),
           () => callOpenRouter(prompt, 'sao10k/l3.3-euryale-70b'),
-  
+            () => callOpenRouter(prompt, 'neversleep/llama-3.1-lumimaid-70b'),
+          () => callOpenRouter(prompt, 'gryphe/mythomax-l2-13b'),
+          () => callOpenRouter(prompt, 'undi95/remm-slerp-l2-13b'),
+          () => callOpenRouter(prompt, 'thedrummer/rocinante-12b'),
+          () => callFeatherless(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
+          () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-70B'),
+          () => callFeatherless(prompt, 'Sao10K/L3.1-70B-Hanami-x1'),
+          () => callFeatherless(prompt, 'anthracite-org/magnum-v4-12b'),
+          () => callFeatherless(prompt, 'MarinaraSpaghetti/NemoMix-Unleashed-12B'),
+          () => callFeatherless(prompt, 'Sao10K/Llama-3.1-8B-Stheno-v3.4'),
+          () => callFeatherless(prompt, 'nothingiisreal/MN-12B-Starcannon-v3'),
+          () => callFeatherless(prompt, 'TheDrummer/Rocinante-12B-v1.1'),
+          () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
+          () => callHuggingFace(prompt, 'cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition'),
+          () => callHuggingFace(prompt, 'cognitivecomputations/dolphin-2.9.3-mistral-nemo-12b'),
+          () => callHuggingFace(prompt, 'anthracite-org/magnum-v4-12b'),
+          () => callHuggingFace(prompt, 'TheDrummer/Rocinante-12B-v1.1'),
+          () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-70B'),
+          () => callFeatherless(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
+          () => callFeatherless(prompt, 'cognitivecomputations/dolphin-2.9.4-llama3.1-8b'),
+          () => callFeatherless(prompt, 'cognitivecomputations/dolphin-2.9.2-qwen2-72b'),
+          () => callFeatherless(prompt, 'Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2'),
+          () => callFeatherless(prompt, 'mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'mlabonne/Qwen2.5-7B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-32B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Qwen2.5-14B-Instruct-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/DeepSeek-R1-Distill-Qwen-32B-abliterated'),
+          () => callFeatherless(prompt, 'huihui-ai/Mistral-Small-24B-Instruct-2501-abliterated'),
+          () => callFeatherless(prompt, 'Sao10K/L3.1-70B-Euryale-v2.2'),
+          () => callFeatherless(prompt, 'Gryphe/MythoMax-L2-13b'),
+          () => callFeatherless(prompt, 'teknium/OpenHermes-2.5-Mistral-7B'),
+          () => callFeatherless(prompt, 'KoboldAI/LLaMA2-13B-Tiefighter'),
+          () => callHuggingFace(prompt, 'NousResearch/Hermes-3-Llama-3.1-8B'),
+          () => callHuggingFace(prompt, 'mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated'),
+          () => callHuggingFace(prompt, 'huihui-ai/Qwen2.5-7B-Instruct-abliterated'),
+          () => callHuggingFace(prompt, 'mistralai/Mistral-Nemo-Instruct-2407'),
+          () => callHuggingFace(prompt, 'Qwen/Qwen2.5-Coder-32B-Instruct'),
+          () => callOpenRouter(prompt, 'nousresearch/hermes-3-llama-3.1-405b:free'),
+          () => callOpenRouter(prompt, 'mistralai/mistral-nemo:free')
+        );
+      }
+    } else {
+      if (incomingImage) {
+        fallbackChain.push(
+          () => callGemini(prompt, 'gemini-2.5-flash', false),
+          () => callGemini(prompt, 'gemini-2.5-pro', false)
+        );
+      } else if (webMode) {
+        fallbackChain.push(
+          () => callGemini(prompt, 'gemini-2.5-pro', true),
+          () => callGemini(prompt, 'gemini-2.5-flash', true)
+        );
+      }
+      fallbackChain.push(
+        () => callGroq(prompt, 'llama-3.3-70b-versatile'),
+        () => callGroq(prompt, 'llama-3.1-8b-instant'),
+        () => callGemini(prompt, 'gemini-2.5-pro', false),
+        () => callGemini(prompt, 'gemini-2.5-flash', false),
+        () => callGemini(prompt, 'gemini-flash-lite-latest', false)
+      );
+    }
+
+    let result = null;
+    const errorLog = [];
+
+    for (const runModel of fallbackChain) {
+      try {
+        const resObj = await runModel();
+        if (resObj && resObj.text && resObj.text.trim().length > 0) {
+          result = resObj;
+          break;
+        }
+      } catch (err) {
+        errorLog.push(err.message);
+      }
+    }
+
+    if (!result) {
+      throw new Error(`All fallback models exhausted. Last errors: ${errorLog.slice(-3).join(' | ')}`);
+    }
+
+    return res.status(200).json({
+      reply: result.text,
+      response: result.text,
+      text: result.text,
+      modelUsed: result.engine,
+      screenshot: headlessResult?.screenshot || null
+    });
+
+  } catch (err) {
+    console.error("Satyexa AI Waterfall Error:", err.message);
+    return res.status(500).json({
+      error: err.message,
+      reply: `⚠️ System Notice: ${err.message}`
+    });
+  }
+};
+    
